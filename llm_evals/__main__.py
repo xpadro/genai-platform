@@ -3,6 +3,8 @@
     python -m llm_evals run --set data/eval_set.jsonl          # real API
     python -m llm_evals run --set data/eval_set.jsonl --fake   # offline smoke
     python -m llm_evals run --set data/eval_set.jsonl --out /tmp/evals  # custom output dir
+    python -m llm_evals run --set data/error_analysis/sample.jsonl --out data/error_analysis --generate-only
+                                                            # traces only, no grading
 
 This is the ONLY place the four pieces are wired together. Read run_eval() top
 to bottom to see the whole pipeline:
@@ -55,7 +57,15 @@ def _clients(fake: bool) -> tuple[LLMClient, LLMClient]:
     return sut, judge
 
 
-def run_eval(cases_path: str | Path, out_path: str | Path, fake: bool = False) -> dict:
+def run_eval(
+    cases_path: str | Path,
+    out_path: str | Path,
+    fake: bool = False,
+    generate_only: bool = False,
+) -> dict | None:
+    """Full pipeline, or only steps 1-2 with `generate_only` (frozen traces, no
+    grading): for an error-analysis sample, where there is no golden to grade
+    against and the human reads the traces. Returns the report, or None."""
     out_path = Path(out_path)
 
     # 1. DATASET — versioned cases (input + golden), read from disk.
@@ -69,6 +79,8 @@ def run_eval(cases_path: str | Path, out_path: str | Path, fake: bool = False) -
     print(
         f"run_id = {run_id}  (frozen to {out_path / 'generations' / f'{run_id}.jsonl'})"
     )
+    if generate_only:
+        return None
 
     # 3. RELOAD — read the frozen run back into records. The runner->grader seam
     #    goes through DISK, which is what lets you re-grade without re-generating.
@@ -102,6 +114,11 @@ def main() -> None:
     )
 
     p_run.add_argument(
+        "--generate-only",
+        action="store_true",
+        help="only generate and freeze the traces (no grading): for error-analysis samples",
+    )
+    p_run.add_argument(
         "--out",
         dest="out_path",
         required=False,
@@ -112,7 +129,9 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "run":
-        run_eval(args.set_path, args.out_path, fake=args.fake)
+        run_eval(
+            args.set_path, args.out_path, fake=args.fake, generate_only=args.generate_only
+        )
 
 
 if __name__ == "__main__":

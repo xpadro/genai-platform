@@ -86,6 +86,13 @@ def grade_case(record: dict, judge_client: LLMClient) -> dict:
         return {"case_id": record["case_id"], "outcome": "parse_error"}
 
     golden = record["golden"]
+    if golden is None:
+        # No labels = nothing to grade against. Fail loud: an unlabeled run (an
+        # error-analysis sample) graded by mistake must not produce a plausible report.
+        raise ValueError(
+            f"case {record['case_id']!r} has no golden: this run can't be graded "
+            "(generate it with --generate-only and annotate it by hand)"
+        )
     return {
         "case_id": record["case_id"],
         "outcome": "graded",

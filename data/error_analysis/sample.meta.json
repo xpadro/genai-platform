@@ -1,0 +1,30 @@
+{
+  "cutoff": "2026-11-28T00:00:00Z",
+  "window": 200,
+  "seed": 42,
+  "plan": {
+    "angular/angular": 11,
+    "apache/kafka": 7,
+    "xpadro/systems": 7,
+    "xpadro/testing-webapp": 7
+  },
+  "population": {
+    "angular/angular": 200,
+    "apache/kafka": 200,
+    "xpadro/systems": 42,
+    "xpadro/testing-webapp": 23
+  },
+  "n_random": 32,
+  "targeted": [
+    "angular/angular@592a12d",
+    "angular/angular@8fe025f",
+    "angular/angular@3b8bb72",
+    "angular/angular@b6517a6",
+    "angular/angular@63fa515",
+    "angular/angular@1348dd1",
+    "angular/angular@34ea592",
+    "angular/angular@262417f"
+  ],
+  "n_targeted": 8,
+  "note": "Frequencies of the failure taxonomy must be computed over selection='random' only."
+}

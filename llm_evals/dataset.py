@@ -2,6 +2,9 @@
 
 Cases versioned in JSONL (git). Each case = input + expected golden.
 The dataset is data, not code: it's read, not generated on the fly.
+
+`golden` is optional: an error-analysis sample (real commits, not labeled yet)
+has none. Such a set can be GENERATED but never GRADED (graders.grade_case raises).
 """
 from __future__ import annotations
 
@@ -14,7 +17,7 @@ from pathlib import Path
 class EvalCase:
     id: str
     input: str
-    golden: dict
+    golden: dict | None
 
 
 def load_cases(path: str | Path) -> list[EvalCase]:
@@ -28,7 +31,7 @@ def load_cases(path: str | Path) -> list[EvalCase]:
             EvalCase(
                 id=obj.get("id", f"case-{i}"),
                 input=obj["input"],
-                golden=obj["golden"],
+                golden=obj.get("golden"),
             )
         )
     return cases
