@@ -1,0 +1,45 @@
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-b5c8235", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-e36af61", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-74b7d24", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-622a7c7", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-8f7e15e", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-88a931b", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-f82d821", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-9622da8", "kind": "trace", "note": "issues: ha extret #72139 com a issue, però és el número de la PR (el títol acaba amb '(#72139)' i el cos diu 'PR Close #72139')", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-5b3ea8a", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-295529e", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": null, "kind": "spec_gap", "note": "scope: la spec no defineix la granularitat. A Angular el correcte és el nom del paquet tal com apareix al títol (compiler-cli, common, platform-server), sense normalitzar a l'àrea general (compiler, platform). Cal escriure-ho, també per als repos sense paquets explícits.", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": null, "kind": "spec_gap", "note": "breaking_change: només amb el text del commit no es pot saber si trenca la compatibilitat (cal conèixer el producte o el diff). La spec ha de dir que breaking = el commit ho declara explícitament.", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-7932b39", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-623ec1a", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-c6b56ae", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-39872ea", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-a3ee9be", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-06f5d49", "kind": "trace", "note": "type: és un canvi de documentació (Javadoc) i l'ha classificat com a fix; hauria de ser docs, i llavors el scope null. No detecta els canvis de documentació", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-b865378", "kind": "trace", "note": "type: és un canvi de documentació (Javadoc) i l'ha classificat com a fix; hauria de ser docs, i llavors el scope null. No detecta els canvis de documentació", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "kafka-a5e9e49", "kind": "trace", "note": "scope: ha posat el nom de la classe (HttpMetricsCollector); hauria de ser l'àrea (metrics). Granularitat del scope inferit", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-e5e6c6e", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-b6cd4d4", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-892dbd4", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-7351702", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-9aa9dba", "kind": "trace", "note": "ambigu: pel títol sembla docs i el model diu feat (el diff afegeix un manifest de k8s + README). En un repo d'aprenentatge el type no té una resposta clara", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-3e6f0dd", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "systems-c3f9c55", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-85e7053", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-5504a38", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-db72f02", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-eed5fc2", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-debe098", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-0cccfbd", "kind": "trace", "note": "saltat: repo d'aprenentatge (testing-webapp), no entrarà al golden", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "testing-webapp-1a25f46", "kind": "trace", "note": "saltat: repo d'aprenentatge (testing-webapp), no entrarà al golden", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-592a12d", "kind": "trace", "note": "issues: ha extret #68001 com a issue, però és el número de la PR (títol '(#68001)' i 'PR Close #68001')", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-8fe025f", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-3b8bb72", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-b6517a6", "kind": "trace", "note": "scope: ha convertit el tipus 'build:' del títol en scope (el tipus no existeix a la spec); el scope hauria de ser null", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-63fa515", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-1348dd1", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-34ea592", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": "angular-262417f", "kind": "trace", "note": "ok", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": null, "kind": "spec_gap", "note": "repos d'aprenentatge (systems, testing-webapp): el type no té una resposta clara (tot pot ser docs/feat/chore). No passen el test dels dos experts: fora del golden v2. Els inputs pobres es trauran d'un repo de producte real (Signal-Android).", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": null, "kind": "spec_gap", "note": "type: la spec només admet 6 tipus; no diu què fer amb tipus conventional que no té (build, ci, perf...).", "date": "2026-12-07"}
+{"run_id": "2026-12-01T17-39-17-956508", "case_id": null, "kind": "spec_gap", "note": "issues: la spec no defineix si són els tickets que el canvi resol o qualsevol referència (#35: '#67382' és una menció de context), ni que el número de PR ('(#N)', 'PR Close #N') no compta.", "date": "2026-12-07"}
