@@ -82,6 +82,17 @@ you analyze doesn't disappear when you re-generate.
   a wrong scope still gets through, which is what the eval is for. `parse_error` stays in the grader as
   defense in depth, but is no longer informative.
 
+## Spec (task rules)
+
+The rules of the extraction task live in [`spec/commit_extraction/`](../spec/commit_extraction/), not in code:
+
+- `rules.md` is the SUT's system prompt: the runner reads it (`runner.load_rules`) and records its content
+  and `rules_sha256` in every run's `.meta.json`. **Editing it changes the SUT**: one change per run.
+- `labeling.md` is for whoever labels the golden set (sources, exclusions, two-expert test). It is **not**
+  sent to the model: curation policy doesn't help it answer and could hint at what the test checks.
+- The `type` enum of `EXTRACTION_SCHEMA` (11 Conventional Commits types) must match the list in
+  `rules.md`; `tests/test_spec.py` checks it.
+
 ## Pieces
 
 | File | Role | Status |

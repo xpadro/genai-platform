@@ -16,19 +16,24 @@ from llm_client import LLMClient
 
 from .dataset import EvalCase
 
-SYSTEM = (
-    "Extract metadata from a PR/commit message and respond ONLY with a JSON object "
-    "with these fields:\n"
-    '- "type": one of ["feat","fix","refactor","docs","chore","test"]\n'
-    '- "scope": the affected area of the system, decided in this order:\n'
-    "  1. if the title has an explicit scope, as in \"fix(parser): ...\", use it;\n"
-    "  2. otherwise infer it from the title or body ONLY if the text names a concrete\n"
-    '     part of the system (e.g. "the billing service" -> "billing", "the CLI parser" -> "cli");\n'
-    "  3. otherwise null. A scope that only repeats the type (e.g. \"docs\" for a docs\n"
-    "     change) or names no concrete area is null.\n"
-    '- "breaking_change": true or false\n'
-    '- "issues": list of issue keys (e.g. ["PROJ-123"]), or [] if none'
+# The task rules live in the spec, not in code: one source for the SUT prompt and
+# for whoever labels the golden set (spec/commit_extraction/labeling.md). Editing
+# rules.md changes the SUT, so its content and hash are recorded in every run's meta.
+RULES_PATH = Path(__file__).resolve().parent.parent / "spec" / "commit_extraction" / "rules.md"
+
+# Conventional Commits types, as in commitlint's config-conventional. Must match the
+# list in rules.md (tests/test_spec.py checks it): the schema enforces the same set
+# the prompt describes.
+TYPES = (
+    "feat", "fix", "perf", "refactor", "docs", "style",
+    "test", "build", "ci", "chore", "revert",
 )
+
+
+def load_rules(path: str | Path = RULES_PATH) -> str:
+    """The SUT's system prompt: the task rules, read from the spec."""
+    return Path(path).read_text(encoding="utf-8").strip()
+
 
 # Output contract of the SUT, enforced by the API (structured outputs): the reply
 # is always parseable JSON of this shape. It guarantees FORM, not content: a
@@ -41,7 +46,7 @@ EXTRACTION_SCHEMA = {
     "properties": {
         "type": {
             "type": "string",
-            "enum": ["feat", "fix", "refactor", "docs", "chore", "test"],
+            "enum": list(TYPES),
         },
         "scope": {"type": ["string", "null"]},
         "breaking_change": {"type": "boolean"},
@@ -58,7 +63,9 @@ def run(
     out_dir: str | Path = "data",
     max_tokens: int = 1024,
     dataset: str | None = None,
+    rules_path: str | Path = RULES_PATH,
 ) -> str:
+    system = load_rules(rules_path)
 
     run_id = datetime.now().strftime("%Y-%m-%dT%H-%M-%S-%f")
     out = Path(out_dir) / "generations"
@@ -71,7 +78,7 @@ def run(
     ) as f:  # Decision 2: line-buffered
         for case in cases:
             result = client.complete(
-                system=SYSTEM,
+                system=system,
                 messages=[{"role": "user", "content": case.input}],
                 max_tokens=max_tokens,
                 output_schema=EXTRACTION_SCHEMA,
@@ -103,7 +110,9 @@ def run(
         "max_tokens": max_tokens,
         # The whole SUT config (model + prompt + params), so two runs can be
         # told apart from their meta alone.
-        "system": SYSTEM,
+        "system": system,
+        "rules_path": str(rules_path),
+        "rules_sha256": dataset_sha256(rules_path),
         "output_schema": EXTRACTION_SCHEMA,
         "n_cases": len(cases),
     }
