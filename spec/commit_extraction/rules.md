@@ -6,7 +6,9 @@ Exactly one of these values (Conventional Commits types, as in commitlint's conf
 
 - `feat`: a new feature for the user.
 - `fix`: fixes a bug in the product.
-- `perf`: improves performance without changing behaviour.
+- `perf`: improves performance without changing behaviour. Only when the text says so (speed,
+  latency, memory, CPU); a change that just avoids work, with no performance claim, is `refactor`
+  or `fix`.
 - `refactor`: changes code without adding a feature or fixing a bug.
 - `docs`: documentation only (README, Javadoc and other doc comments, guides). A change that only
   touches documentation is `docs` even if the title says "fix".
@@ -26,8 +28,13 @@ The part of the system affected, decided in this order:
 
 1. If the title has an explicit scope, as in `fix(parser): ...`, use it exactly as written (a
    package or module name stays as is; don't map it to a broader area).
-2. Otherwise, infer it from the title or body ONLY if the text names a concrete part of the system
-   (e.g. "the billing service" -> `billing`, "the CLI parser" -> `cli`).
+2. Otherwise, infer it from the title or body ONLY if the text names a concrete part of the system:
+   - a named part of the product (a screen, service, module, component or package): use that name
+     as written (e.g. "the billing service" -> `billing`, "the CLI parser" -> `cli`);
+   - only a class or function: use the area its name states (e.g. `PaymentGateway` -> `payment`); if
+     the name states no area (e.g. `AppController`), `null`;
+   - two or more parts: `null`;
+   - a feature or a behaviour rather than a part (e.g. "rounding of totals"): `null`.
 3. Otherwise `null`.
 
 Never use the type as the scope: a title type such as `build:` or `docs:` is a type, not a scope.
