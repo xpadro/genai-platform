@@ -1,0 +1,417 @@
+{
+  "summary": {
+    "n_total": 40,
+    "n_graded": 40,
+    "outcomes": {
+      "graded": 40
+    },
+    "field_accuracy": {
+      "type": 0.925,
+      "scope": 0.75,
+      "breaking_change": 1.0,
+      "issues": 0.925
+    }
+  },
+  "cases": [
+    {
+      "case_id": "angular-b5c8235",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-e36af61",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-74b7d24",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-622a7c7",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-8f7e15e",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-88a931b",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-f82d821",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-9622da8",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": false,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-5b3ea8a",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "angular-295529e",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-7932b39",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "kafka-623ec1a",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "kafka-c6b56ae",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "kafka-39872ea",
+      "outcome": "graded",
+      "fields": {
+        "type": false,
+        "breaking_change": true,
+        "issues": false,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "kafka-a3ee9be",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "kafka-06f5d49",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "kafka-b865378",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": false,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "kafka-a5e9e49",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-592a12d",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-8fe025f",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-3b8bb72",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-b6517a6",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-63fa515",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-1348dd1",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-34ea592",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "angular-262417f",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "Signal-Android-93a5821",
+      "outcome": "graded",
+      "fields": {
+        "type": false,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "Signal-Android-5674305",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "Signal-Android-80e4a18",
+      "outcome": "graded",
+      "fields": {
+        "type": false,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "Signal-Android-91cbae9",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "Signal-Android-4f91532",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "Signal-Android-327ad16",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "Signal-Android-5a2e1ed",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "Signal-Android-883b229",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    },
+    {
+      "case_id": "constructed-01",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "constructed-02",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "constructed-03",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "constructed-04",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "constructed-05",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": true
+      }
+    },
+    {
+      "case_id": "constructed-06",
+      "outcome": "graded",
+      "fields": {
+        "type": true,
+        "breaking_change": true,
+        "issues": true,
+        "scope": false
+      }
+    }
+  ]
+}

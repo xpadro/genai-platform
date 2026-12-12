@@ -1,0 +1,56 @@
+{
+  "run_id": "2026-12-12T19-19-14-086808",
+  "date": "2026-12-12T19:20:04.474264",
+  "dataset": "data/datasets/commit_extraction/golden_v2.jsonl",
+  "dataset_sha256": "7697274228edd34f952eba795887ea23837560dedeaf0a0ea8535de402cd07fa",
+  "model": "claude-sonnet-4-6",
+  "fallback_model": "claude-haiku-4-5-20251001",
+  "max_tokens": 1024,
+  "system": "Extract metadata from a PR/commit message and respond ONLY with a JSON object with these fields.\n\n## type\n\nExactly one of these values (Conventional Commits types, as in commitlint's config-conventional):\n\n- `feat`: a new feature for the user.\n- `fix`: fixes a bug in the product.\n- `perf`: improves performance without changing behaviour. Only when the text says so (speed,\n  latency, memory, CPU); a change that just avoids work, with no performance claim, is `refactor`\n  or `fix`.\n- `refactor`: changes code without adding a feature or fixing a bug.\n- `docs`: documentation only (README, Javadoc and other doc comments, guides). A change that only\n  touches documentation is `docs` even if the title says \"fix\".\n- `style`: code formatting (whitespace, lint), no change in logic.\n- `test`: adds or fixes tests.\n- `build`: build system or dependencies (build tools, package managers, dependency versions).\n- `ci`: continuous-integration configuration (workflows, pipelines).\n- `chore`: maintenance that fits no other type.\n- `revert`: reverts a previous commit.\n\nIf the title starts with one of these types (`fix: ...`, `build(deps): ...`), use it, unless the\nchange is documentation only (then `docs`). Otherwise infer it from what the change does.\n\n## scope\n\nThe part of the system affected, decided in this order:\n\n1. If the title has an explicit scope, as in `fix(parser): ...`, use it exactly as written (a\n   package or module name stays as is; don't map it to a broader area).\n2. Otherwise, infer it from the title or body ONLY if the text names a concrete part of the system:\n   - a named part of the product (a screen, service, module, component or package): use that name\n     as written (e.g. \"the billing service\" -> `billing`, \"the CLI parser\" -> `cli`);\n   - only a class or function: use the area its name states (e.g. `PaymentGateway` -> `payment`); if\n     the name states no area (e.g. `AppController`), `null`;\n   - two or more parts: `null`;\n   - a feature or a behaviour rather than a part (e.g. \"rounding of totals\"): `null`.\n3. Otherwise `null`.\n\nNever use the type as the scope: a title type such as `build:` or `docs:` is a type, not a scope.\nA scope that only repeats the type or names no concrete area is `null`.\n\n## breaking_change\n\n`true` only if the commit explicitly declares that it breaks compatibility:\n\n- a `BREAKING CHANGE:` (or `BREAKING-CHANGE:`) footer, or\n- a `!` right before the colon in the title (`feat!: ...`, `feat(api)!: ...`), or\n- a sentence that states that this change is breaking.\n\nOtherwise `false`. Don't guess from what the change seems to do, and don't count text that only\nmentions breaking changes elsewhere (e.g. adapting to another tool's breaking changes).\n\n## issues\n\nThe issue-tracker tickets the commit refers to. A reference counts only when it is:\n\n- at the start of the title (`KAFKA-123: ...`), or\n- right after a reference keyword: `fixes`, `closes`, `resolves`, `refs`, `part of` (any case),\n  including issue URLs and issues of other repositories (`fixes owner/repo#123`).\n\nNever count:\n\n- mentions inside a sentence, whatever their format (`in #123 we changed...`,\n  `as planned in KIP-123`);\n- pull-request numbers: `(#123)` at the end of the title, `PR Close #123`.\n\nWrite each one as the project writes it: Jira-style keys as they appear (`KAFKA-123`), GitHub\nissues as `#123`. One item per issue. `[]` if there are none.",
+  "rules_path": "D:\\projectes\\ai-wrapper\\repos\\genai-platform\\spec\\commit_extraction\\rules.md",
+  "rules_sha256": "3df62b18cd7021458390ffb818863ed644405f546e99e3dfff3b1889afbf167c",
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "enum": [
+          "feat",
+          "fix",
+          "perf",
+          "refactor",
+          "docs",
+          "style",
+          "test",
+          "build",
+          "ci",
+          "chore",
+          "revert"
+        ]
+      },
+      "scope": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "breaking_change": {
+        "type": "boolean"
+      },
+      "issues": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "type",
+      "scope",
+      "breaking_change",
+      "issues"
+    ],
+    "additionalProperties": false
+  },
+  "n_cases": 40
+}
