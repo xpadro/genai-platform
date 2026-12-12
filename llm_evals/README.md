@@ -11,7 +11,7 @@ you analyze doesn't disappear when you re-generate.
 ## Flow
 
 ```text
-                         data/eval_set.jsonl          ← INPUT, versioned in git
+                         data/datasets/<task>/golden_vN.jsonl  ← INPUT, versioned
                          {id, input, golden}            (one line per case)
                                  │
                                  │ dataset.load_cases()
@@ -27,13 +27,13 @@ you analyze doesn't disappear when you re-generate.
                                  │ runner writes TWO files per run:
                                  ▼
    ┌─────────────────────────────────────────────────────────────────────────────┐
-   │ OUTPUT of 1 run = FROZEN generations                                          │
+   │ OUTPUT of 1 run = data/runs/<run_id>/  (one folder per run)                    │
    │                                                                               │
-   │  <run_id>.jsonl              ← 1 LINE PER CASE (8 cases → 8 lines)            │
+   │  traces.jsonl                ← 1 LINE PER CASE (N cases → N lines)            │
    │    {case_id, input, golden, response(raw), status, stop_reason,               │
    │     model, used_fallback, cost_usd, tokens}                                   │
    │                                                                               │
-   │  <run_id>.meta.json          ← ONCE per run (what's common to the run)        │
+   │  meta.json                   ← ONCE per run (what's common to the run)        │
    │    {run_id, date, dataset, dataset_sha256, model, fallback_model,             │
    │     max_tokens, system, output_schema, n_cases}                               │
    └─────────────────────────────────────────────────────────────────────────────┘
@@ -52,12 +52,12 @@ you analyze doesn't disappear when you re-generate.
 
 ## How the pieces relate
 
-- **`case_id` is the key that ties everything together.** It's born in `eval_set.jsonl` (`id`), travels to the
+- **`case_id` is the key that ties everything together.** It's born in the golden set (`id`), travels to the
   generation record (`case_id`), and is how the grader joins output ↔ golden and the report joins grade ↔ case.
   Without it there's no join and no re-grading.
-- **The `golden` is *copied* into `<run_id>.jsonl`** (not referenced). This makes the generations file
+- **The `golden` is *copied* into `traces.jsonl`** (not referenced). This makes the traces file
   **self-contained**: the grader scores without reopening the dataset, and the run is snapshotted exactly as the
-  golden was that day (if tomorrow you edit `eval_set.jsonl`, old runs don't change).
+  golden was that day (if tomorrow you edit the golden set, old runs don't change).
 - **`response` is frozen RAW.** The `json.loads()` is the *grader's* responsibility, not the runner's.
   Reason: if the model emits malformed JSON, `json.loads` blows up → if the runner parsed, you'd lose the
   raw output and be blind to exactly that failure mode. With the raw output frozen, "invalid JSON" becomes a
@@ -97,11 +97,12 @@ The rules of the extraction task live in [`spec/commit_extraction/`](../spec/com
 
 | File | Role | Status |
 |---|---|---|
-| `dataset.py` | loads `eval_set.jsonl` → `list[EvalCase]` | ✅ |
-| `runner.py` | generates and **freezes** raw outputs (`<run_id>.jsonl` + `.meta.json`) | ✅ |
+| `dataset.py` | loads a golden set (`data/datasets/<task>/golden_vN.jsonl`) → `list[EvalCase]` | ✅ |
+| `runner.py` | generates and **freezes** raw outputs (`runs/<run_id>/traces.jsonl` + `meta.json`) | ✅ |
 | `graders.py` | code-based (`type`/`breaking_change`/`issues`) + llm-judge (`scope`) | ✅ |
 | `report.py` | aggregates metrics + per-case table, to disk | ✅ |
-| `__main__.py` | CLI: `python -m llm_evals run --set data/eval_set.jsonl [--out DIR] [--fake]` | ✅ |
+| `__main__.py` | CLI: `run --set <golden> [--out DIR] [--fake] [--generate-only]` · `split --set <golden> --runs …` | ✅ |
+| `split.py` | regression / capability from k graded runs → `<golden>.splits.json` next to the golden (not inside it: the dataset hash must not change) | ✅ |
 
 ## Running
 
@@ -109,13 +110,15 @@ The rules of the extraction task live in [`spec/commit_extraction/`](../spec/com
 repo tooling from the repo root is the convention (like `pytest` or `make`).
 
 ```bash
-python -m llm_evals run --set data/eval_set.jsonl          # real API (needs a key)
-python -m llm_evals run --set data/eval_set.jsonl --fake   # offline smoke, no API spend
-python -m llm_evals run --set data/eval_set.jsonl --out /tmp/evals  # custom output base dir
+GOLDEN=data/datasets/commit_extraction/golden_v2.jsonl
+python -m llm_evals run --set $GOLDEN                    # real API (needs a key)
+python -m llm_evals run --set $GOLDEN --fake             # offline smoke, no API spend
+python -m llm_evals run --set $GOLDEN --out /tmp/evals   # custom output base dir
+python -m llm_evals split --set $GOLDEN --runs <id1> <id2> <id3>   # regression / capability
 ```
 
-All outputs go under one **base dir**, `--out` (default `data`): frozen generations in
-`<out>/generations/` and reports in `<out>/reports/`. Re-grading an old run only needs that base
+All outputs go under one **base dir**, `--out` (default `data`): one folder per run,
+`<out>/runs/<run_id>/` with `traces.jsonl`, `meta.json` and `report.json`. Re-grading an old run only needs that base
 dir plus its `run_id`. Relative paths (`--set`, and `--out` incl. its default) resolve against the
 **current working directory**; running from the repo root keeps them all consistent. (The package itself is an editable install, so it imports from any
 CWD — only these paths depend on where you run from.)
@@ -123,8 +126,8 @@ CWD — only these paths depend on where you run from.)
 ## Baseline (real runs, 2026-11-18)
 
 SUT `claude-sonnet-4-6` (fallback `claude-haiku-4-5-20251001`, not used), judge `claude-opus-4-8`,
-8 cases, 1 sample per case. Frozen generations + meta + report of each run are kept in
-[`data/baselines/`](../data/baselines/) (the regular `data/generations|reports/` are git-ignored).
+8 cases, 1 sample per case. Each run folder (traces + meta + report) is kept in
+[`data/baselines/`](../data/baselines/) (the regular `data/runs/` is git-ignored).
 
 | Run | Change | `parse_error` | `type` | `scope` (judge) | `breaking_change` | `issues` | Cost |
 |---|---|---|---|---|---|---|---|

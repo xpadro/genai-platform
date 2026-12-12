@@ -6,9 +6,8 @@ __pycache__/
 *.egg-info/
 .DS_Store
 
-# Generated run artifacts (eval_set.jsonl stays tracked)
-data/generations/
-data/reports/
+# Generated run artifacts: one folder per run (datasets/, baselines/ and error_analysis/ stay tracked)
+/data/runs/
 
 # Editor settings are per-machine (interpreter path differs on Windows/Linux)
 .vscode/

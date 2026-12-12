@@ -12,7 +12,7 @@ Reproducible in two ways:
 This is NOT the golden set: no labels. Some of these commits will become cases later.
 
 Usage (from the repo root):
-    python -m llm_evals.sample_commits --out data/error_analysis
+    python -m llm_evals.sample_commits --out data/error_analysis/commit_extraction-2026-12
 (the targeted commits are listed in DEFAULT_TARGETED; --targeted overrides them)
 """
 from __future__ import annotations
@@ -167,7 +167,7 @@ def write_sample(out_dir: Path, records: list[dict], meta: dict) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sample real commits for error analysis.")
-    parser.add_argument("--out", default="data/error_analysis", type=Path)
+    parser.add_argument("--out", default="data/error_analysis/commit_extraction-2026-12", type=Path)
     parser.add_argument("--cutoff", default=DEFAULT_CUTOFF)
     parser.add_argument("--window", default=DEFAULT_WINDOW, type=int)
     parser.add_argument("--seed", default=DEFAULT_SEED, type=int)

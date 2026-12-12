@@ -1,19 +1,21 @@
 """CLI entry point: orchestrates the four pieces end-to-end.
 
-    python -m llm_evals run --set data/eval_set.jsonl          # real API
-    python -m llm_evals run --set data/eval_set.jsonl --fake   # offline smoke
-    python -m llm_evals run --set data/eval_set.jsonl --out /tmp/evals  # custom output dir
-    python -m llm_evals run --set data/error_analysis/sample.jsonl --out data/error_analysis --generate-only
-                                                            # traces only, no grading
+    GOLDEN=data/datasets/commit_extraction/golden_v2.jsonl
+    python -m llm_evals run --set $GOLDEN                    # real API
+    python -m llm_evals run --set $GOLDEN --fake             # offline smoke
+    python -m llm_evals run --set $GOLDEN --out /tmp/evals   # custom output base dir
+    python -m llm_evals run --set data/error_analysis/commit_extraction-2026-12/sample.jsonl \
+        --out data/error_analysis/commit_extraction-2026-12 --generate-only   # traces only, no grading
+    python -m llm_evals split --set $GOLDEN --runs <run_id> <run_id> <run_id>  # regression/capability
 
 This is the ONLY place the four pieces are wired together. Read run_eval() top
 to bottom to see the whole pipeline:
 
     DATASET -> RUNNER -> [reload] -> GRADERS -> REPORT
 
-Outputs go under a single base dir (`--out`, default `data`): frozen generations
-in <out>/generations/ and reports in <out>/reports/. Relative paths resolve
-against the current working directory, so run it from the repo root.
+Outputs go under a single base dir (`--out`, default `data`): one folder per run,
+<out>/runs/<run_id>/ with traces.jsonl, meta.json and report.json. Relative paths
+resolve against the current working directory, so run it from the repo root.
 """
 
 from __future__ import annotations
@@ -26,7 +28,8 @@ from llm_client import LLMClient
 from .dataset import load_cases
 from .graders import JUDGE_MODEL, grade_case
 from .report import build_report, print_report, write_report
-from .runner import load_generations, run
+from .runner import load_generations, run, run_dir
+from .split import split_main
 
 
 def _load_dotenv() -> None:
@@ -77,7 +80,7 @@ def run_eval(
     # 2. RUNNER — generate once and FREEZE the raw outputs to disk; return run_id.
     run_id = run(cases, sut, out_path, dataset=str(cases_path))
     print(
-        f"run_id = {run_id}  (frozen to {out_path / 'generations' / f'{run_id}.jsonl'})"
+        f"run_id = {run_id}  (frozen to {run_dir(out_path, run_id) / 'traces.jsonl'})"
     )
     if generate_only:
         return None
@@ -127,8 +130,18 @@ def main() -> None:
         type=Path,
     )
 
+    p_split = sub.add_parser(
+        "split", help="assign regression/capability from k graded runs of the same dataset"
+    )
+    p_split.add_argument("--set", dest="set_path", required=True, help="golden set JSONL")
+    p_split.add_argument("--runs", nargs="+", required=True, help="run_ids (k >= 2)")
+    p_split.add_argument("--out", dest="out_path", default=Path("data"), type=Path,
+                         help="base dir where runs/<run_id>/ live")
+
     args = parser.parse_args()
-    if args.command == "run":
+    if args.command == "split":
+        split_main(args.set_path, args.runs, args.out_path)
+    elif args.command == "run":
         run_eval(
             args.set_path, args.out_path, fake=args.fake, generate_only=args.generate_only
         )

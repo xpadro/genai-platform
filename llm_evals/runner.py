@@ -30,6 +30,12 @@ TYPES = (
 )
 
 
+def run_dir(out_dir: str | Path, run_id: str) -> Path:
+    """Everything one run produces lives together: <out>/runs/<run_id>/
+    (traces.jsonl, meta.json and, once graded, report.json)."""
+    return Path(out_dir) / "runs" / run_id
+
+
 def load_rules(path: str | Path = RULES_PATH) -> str:
     """The SUT's system prompt: the task rules, read from the spec."""
     return Path(path).read_text(encoding="utf-8").strip()
@@ -68,10 +74,10 @@ def run(
     system = load_rules(rules_path)
 
     run_id = datetime.now().strftime("%Y-%m-%dT%H-%M-%S-%f")
-    out = Path(out_dir) / "generations"
+    out = run_dir(out_dir, run_id)
     out.mkdir(parents=True, exist_ok=True)
-    jsonl_path = out / f"{run_id}.jsonl"
-    meta_path = out / f"{run_id}.meta.json"
+    jsonl_path = out / "traces.jsonl"
+    meta_path = out / "meta.json"
 
     with open(
         jsonl_path, "w", buffering=1, encoding="utf-8"
@@ -141,7 +147,7 @@ def load_generations(run_id: str, out_dir: str | Path = "data") -> list[dict]:
     (iterate the rubric) without re-generating (0 API calls). It's the mirror of
     dataset.load_cases: one line == one record, exactly as `run` wrote it.
     """
-    jsonl_path = Path(out_dir) / "generations" / f"{run_id}.jsonl"
+    jsonl_path = run_dir(out_dir, run_id) / "traces.jsonl"
     records = []
 
     with open(jsonl_path, "r", encoding="utf-8") as f:

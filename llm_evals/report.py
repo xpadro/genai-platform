@@ -12,6 +12,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from .runner import run_dir
+
 FIELDS = ["type", "scope", "breaking_change", "issues"]
 
 
@@ -52,9 +54,9 @@ def build_report(grades: list[dict]) -> dict:
 
 def write_report(report: dict, run_id: str, out_dir: str | Path = "data") -> Path:
     """Write the report to disk as JSON (machine-readable, diffable)."""
-    out = Path(out_dir) / "reports"
+    out = run_dir(out_dir, run_id)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{run_id}.json"
+    path = out / "report.json"
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
 

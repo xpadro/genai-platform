@@ -47,11 +47,11 @@ def test_generate_only_freezes_traces_and_writes_no_report(tmp_path):
     result = run_eval(sample, out, fake=True, generate_only=True)
 
     assert result is None
-    (generations,) = (out / "generations").glob("*.jsonl")
+    (generations,) = (out / "runs").glob("*/traces.jsonl")
     lines = [json.loads(l) for l in generations.read_text(encoding="utf-8").splitlines()]
     assert [l["case_id"] for l in lines] == ["angular-abc1234", "kafka-def5678"]
     assert all(l["golden"] is None for l in lines)
-    assert not (out / "reports").exists()
+    assert not list((out / "runs").glob("*/report.json"))
 
 
 def test_full_run_on_unlabeled_set_fails_instead_of_reporting(tmp_path):
@@ -62,4 +62,4 @@ def test_full_run_on_unlabeled_set_fails_instead_of_reporting(tmp_path):
     with pytest.raises(ValueError, match="no golden"):
         run_eval(sample, out, fake=True)
 
-    assert not (out / "reports").exists()
+    assert not list((out / "runs").glob("*/report.json"))

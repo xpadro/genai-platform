@@ -19,31 +19,34 @@ Where every input lives and where every result is written. **IN** = input you wr
 genai-platform/
 ├── llm_client/                  code · production LLM client (streaming, retries, fallback, cost)
 ├── llm_evals/                   code · eval harness: dataset → runner → graders → report (CLI: python -m llm_evals)
-│   └── sample_commits.py        code · draws the error-analysis sample of real commits
-├── spec/
+├── spec/                        IN  · task rules, one folder per task
 │   └── commit_extraction/
-│       ├── rules.md             IN  · task rules = the SUT's system prompt (editing it changes the SUT)
-│       └── labeling.md          IN  · how the golden set is curated (for labelers; not sent to the model)
+│       ├── rules.md                   the SUT's system prompt (editing it changes the SUT)
+│       └── labeling.md                how the golden set is curated (for labelers; not sent to the model)
 ├── data/
-│   ├── eval_set.jsonl           IN  · golden set v1 (8 hand-written cases, Week 2)
-│   ├── eval_set_v2.jsonl        IN  · golden set v2 (40 cases: real + constructed, labeled per spec)
-│   ├── generations/             OUT · frozen traces of each run: <run_id>.jsonl + <run_id>.meta.json  (ignored)
-│   ├── reports/                 OUT · graded report of each run: <run_id>.json                        (ignored)
-│   ├── baselines/               OUT · copies of the runs worth keeping (traces + meta + report), versioned
+│   ├── datasets/                IN  · what we measure against, one folder per task
+│   │   └── commit_extraction/
+│   │       ├── golden_v1.jsonl        8 hand-written cases (Week 2)
+│   │       ├── golden_v2.jsonl        40 cases: real + constructed, labeled per spec
+│   │       └── golden_v2.splits.json  regression / capability per case (separate: the golden's hash doesn't change)
+│   ├── runs/                    OUT · one folder per run: <run_id>/traces.jsonl, meta.json, report.json   (ignored)
+│   ├── baselines/               OUT · runs worth keeping: a named copy of a runs/<run_id>/ folder (versioned)
 │   │   ├── run-0-no-format/
 │   │   ├── run-1-structured/
 │   │   └── run-2-scope-rule/
-│   └── error_analysis/          error analysis over real commits (no golden yet)
-│       ├── sample.jsonl         IN  · the 40 sampled commits, tagged random / targeted (+ sample.meta.json)
-│       ├── generations/         OUT · frozen traces of the sample, generated without grading (--generate-only)
-│       ├── notes.jsonl          IN  · open-coding notes, one per trace (run_id + case_id), traces untouched
-│       └── taxonomy.md          IN  · failure taxonomy from the axial coding
+│   └── error_analysis/          one self-contained folder per study
+│       └── commit_extraction-2026-12/
+│           ├── sample.jsonl           IN  · 40 sampled real commits, tagged random / targeted (+ sample.meta.json)
+│           ├── runs/<run_id>/         OUT · traces generated without grading (--generate-only)
+│           ├── notes.jsonl            IN  · open-coding notes, one per trace (run_id + case_id)
+│           └── taxonomy.md            IN  · failure taxonomy from the axial coding
 ├── examples/real_run.py         a single real call to the client
 └── tests/                       unit + offline end-to-end tests (no API spend)
 ```
 
-**Flow of one eval run:** `data/eval_set_v2.jsonl` + `spec/.../rules.md` → runner → `data/generations/<run_id>.*`
-(frozen) → graders → `data/reports/<run_id>.json`. Runs worth keeping are copied to `data/baselines/`.
+**Flow of one eval run:** `data/datasets/<task>/golden_vN.jsonl` + `spec/<task>/rules.md` → runner →
+`data/runs/<run_id>/traces.jsonl` (frozen) → graders → `data/runs/<run_id>/report.json`. Runs worth keeping
+are copied to `data/baselines/`.
 
 ---
 

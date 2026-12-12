@@ -26,7 +26,7 @@ def test_runner_sends_the_spec_as_system_prompt_and_records_it(tmp_path):
 
     run_id = run([case], FakeSUT(), out_dir=tmp_path, rules_path=rules)
 
-    meta = json.loads((tmp_path / "generations" / f"{run_id}.meta.json").read_text(encoding="utf-8"))
+    meta = json.loads((tmp_path / "runs" / run_id / "meta.json").read_text(encoding="utf-8"))
     assert meta["system"] == "Custom rules for this test."
     assert meta["rules_path"] == str(rules)
     assert len(meta["rules_sha256"]) == 64
