@@ -10,6 +10,41 @@ GenAI platform lab (a learning portfolio). Monorepo with one module per topic.
   Runs end-to-end against the real API; baseline and what it taught in
   [`llm_evals/README.md`](llm_evals/README.md#baseline-real-runs-2026-11-18).
 
+## Repository layout
+
+Where every input lives and where every result is written. **IN** = input you write or curate
+(versioned); **OUT** = produced by a run; *(ignored)* = not committed to git.
+
+```text
+genai-platform/
+├── llm_client/                  code · production LLM client (streaming, retries, fallback, cost)
+├── llm_evals/                   code · eval harness: dataset → runner → graders → report (CLI: python -m llm_evals)
+│   └── sample_commits.py        code · draws the error-analysis sample of real commits
+├── spec/
+│   └── commit_extraction/
+│       ├── rules.md             IN  · task rules = the SUT's system prompt (editing it changes the SUT)
+│       └── labeling.md          IN  · how the golden set is curated (for labelers; not sent to the model)
+├── data/
+│   ├── eval_set.jsonl           IN  · golden set v1 (8 hand-written cases, Week 2)
+│   ├── eval_set_v2.jsonl        IN  · golden set v2 (40 cases: real + constructed, labeled per spec)
+│   ├── generations/             OUT · frozen traces of each run: <run_id>.jsonl + <run_id>.meta.json  (ignored)
+│   ├── reports/                 OUT · graded report of each run: <run_id>.json                        (ignored)
+│   ├── baselines/               OUT · copies of the runs worth keeping (traces + meta + report), versioned
+│   │   ├── run-0-no-format/
+│   │   ├── run-1-structured/
+│   │   └── run-2-scope-rule/
+│   └── error_analysis/          error analysis over real commits (no golden yet)
+│       ├── sample.jsonl         IN  · the 40 sampled commits, tagged random / targeted (+ sample.meta.json)
+│       ├── generations/         OUT · frozen traces of the sample, generated without grading (--generate-only)
+│       ├── notes.jsonl          IN  · open-coding notes, one per trace (run_id + case_id), traces untouched
+│       └── taxonomy.md          IN  · failure taxonomy from the axial coding
+├── examples/real_run.py         a single real call to the client
+└── tests/                       unit + offline end-to-end tests (no API spend)
+```
+
+**Flow of one eval run:** `data/eval_set_v2.jsonl` + `spec/.../rules.md` → runner → `data/generations/<run_id>.*`
+(frozen) → graders → `data/reports/<run_id>.json`. Runs worth keeping are copied to `data/baselines/`.
+
 ---
 
 ## llm_client
@@ -43,7 +78,7 @@ pip install -e ".[dev]"
 ### 2. Run the unit tests (no API cost)
 
 ```bash
-python -m pytest -q                # 7 tests, SDK is mocked — no API calls, no spend
+python -m pytest -q                # SDK and LLM are faked — no API calls, no spend
 ```
 
 ### 3. Real run (hits the API, costs a few cents)
