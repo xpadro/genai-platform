@@ -26,8 +26,9 @@ Every baseline is a copy of one `data/runs/<run_id>/` folder:
 
 If you ever need the exact golden of an old run, its `dataset_sha256` lets you find it in git.
 
-**Known gap:** `meta.json` doesn't record the judge (model and prompt) nor the graders' code version.
-If an old run is re-graded with a different judge, the new report won't say which judge graded it.
+**Who graded it:** since 2026-12-19, `report.json` records the judge (`grading.judge_model` +
+`scope_judge_prompt_sha256`). Baselines 0–3 predate this and don't. The graders' code version is still
+not recorded.
 
 ## Rules
 

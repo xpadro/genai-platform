@@ -26,7 +26,9 @@ from pathlib import Path
 from llm_client import LLMClient
 
 from .dataset import load_cases
-from .graders import JUDGE_MODEL, grade_case
+import hashlib
+
+from .graders import JUDGE_MODEL, SCOPE_JUDGE_PROMPT, grade_case
 from .report import build_report, print_report, write_report
 from .runner import load_generations, run, run_dir
 from .split import split_main
@@ -97,6 +99,12 @@ def run_eval(
 
     # 5. REPORT — aggregate, persist (diffable), and print the headline.
     report = build_report(grades)
+    # Who graded: re-grading with another judge must leave a trace in the report
+    # (the run's meta.json describes the SUT, not the graders).
+    report["grading"] = {
+        "judge_model": judge.model,
+        "scope_judge_prompt_sha256": hashlib.sha256(SCOPE_JUDGE_PROMPT.encode()).hexdigest(),
+    }
     path = write_report(report, run_id, out_path)
     print_report(report)
     print(f"report written to {path}")

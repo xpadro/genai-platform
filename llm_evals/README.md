@@ -25,7 +25,7 @@ What it does **not** remove, and how it's handled:
 - **The model's own variance.** One answer per case can't tell signal from noise → run **k times**
   (the split uses k = 3) and look at consistency, not one number.
 - **The judge is also non-deterministic**, so re-grading with the judge can move `scope` slightly.
-- **Known gap:** `meta.json` doesn't record the judge (model and prompt) nor the graders' code version.
+- **Who graded:** `meta.json` describes the SUT; since 2026-12-19 each `report.json` also records the judge (`grading.judge_model` + `scope_judge_prompt_sha256`). Still not recorded: the graders' code version, and reports older than that date.
 
 Guiding principle: **separate generation from grading**. The runner generates and *freezes* the raw
 outputs once (expensive, non-deterministic); the grader scores them afterwards (cheap, deterministic,

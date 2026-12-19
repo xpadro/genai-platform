@@ -109,5 +109,8 @@ def test_offline_pipeline_reports_exact_accuracy_and_freezes_one_line_per_case(t
     assert report_path.is_file()
     assert len(list((out_dir / "runs").glob("*/report.json"))) == 1
 
+    # The report says who graded it (judge model + prompt hash).
+    assert set(report["grading"]) == {"judge_model", "scope_judge_prompt_sha256"}
+
     # ASSERT 3 — the report on disk IS the returned report (persisted, diffable).
     assert json.loads(report_path.read_text(encoding="utf-8")) == report

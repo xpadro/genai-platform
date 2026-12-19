@@ -37,6 +37,23 @@ def grade_issues(predicted: list[str] | None, golden: list[str]) -> bool:
 
 JUDGE_MODEL = "claude-opus-4-8"  # decoupled; ideally different from/superior to the SUT
 
+# The judge applies the same scope criterion as spec/commit_extraction/rules.md: same
+# part with different wording matches; a broader, narrower or different part doesn't
+# (the spec says a named part is used "as written", not mapped to a broader area).
+# Examples are generic on purpose: never golden cases. Its hash goes into each report.
+SCOPE_JUDGE_PROMPT = (
+    "You grade whether two code-scope labels refer to the same part of a system.\n\n"
+    "- correct: the same part, even with different wording or format "
+    "(e.g. 'auth' and 'authentication'; 'order list' and 'order-list').\n"
+    "- incorrect: a different part, or a broader or narrower one than the golden "
+    "(e.g. 'auth' and 'billing'; 'orders' for the golden 'order history': 'orders' "
+    "covers more than the order history).\n\n"
+    "<predicted>{predicted}</predicted>\n"
+    "<golden>{golden}</golden>\n\n"
+    "First reason briefly. Then, on the final line, output exactly "
+    "'VERDICT: correct' or 'VERDICT: incorrect'."
+)
+
 
 def grade_scope(predicted: str | None, golden: str, judge_client: LLMClient) -> bool:
     # Code short-circuits before paying for the llm judge
@@ -45,15 +62,7 @@ def grade_scope(predicted: str | None, golden: str, judge_client: LLMClient) -> 
     if predicted is None or golden is None:
         return False  # One is null, the other is not (no equivalence)
 
-    judge_prompt = (
-        "You grade whether two code-scope labels refer to the same component, "
-        "even with different wording (e.g. 'auth' and 'authentication' match; "
-        "'auth' and 'billing' do not).\n\n"
-        f"<predicted>{predicted}</predicted>\n"
-        f"<golden>{golden}</golden>\n\n"
-        "First reason briefly. Then, on the final line, output exactly "
-        "'VERDICT: correct' or 'VERDICT: incorrect'."
-    )
+    judge_prompt = SCOPE_JUDGE_PROMPT.format(predicted=predicted, golden=golden)
 
     result = judge_client.complete(
         system="", messages=[{"role": "user", "content": judge_prompt}]
