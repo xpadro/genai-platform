@@ -2,7 +2,7 @@
 
 [← genai-platform](../README.md)
 
-A production-ready LLM client layer on top of the Anthropic SDK. Not a bare
+An LLM client layer on top of the Anthropic SDK, built the way a production one would be. Not a bare
 `messages.create()` call: it's everything around it —streaming, retries, fallback,
 timeouts and cost/token observability— that keeps a workflow from falling over
 when the provider returns a 429/529 under load.

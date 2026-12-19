@@ -1,13 +1,14 @@
 # genai-platform
 
-A GenAI platform lab (learning portfolio): a production-grade LLM client and a reproducible eval
-harness, built one competency at a time. Monorepo, one Python module per topic.
+A GenAI platform lab: a learning repo and portfolio. It builds, one competency at a time, what a
+real platform would need (an LLM client and a reproducible eval harness); it doesn't run in any
+production system. Monorepo, one Python module per topic.
 
 ## Modules
 
 | Module | What it does | Docs |
 |---|---|---|
-| `llm_client` | Production LLM client on top of the Anthropic SDK: streaming, retries, fallback, timeouts, cost per call | [llm_client/README.md](llm_client/README.md) |
+| `llm_client` | LLM client on top of the Anthropic SDK: streaming, retries, fallback, timeouts, cost per call | [llm_client/README.md](llm_client/README.md) |
 | `llm_evals` | Reproducible eval harness: dataset → runner → graders → report, plus error-analysis and split tools | [llm_evals/README.md](llm_evals/README.md) |
 
 ## How an eval works (in one minute)
@@ -33,7 +34,7 @@ Where every input lives and where every result is written. **IN** = input you wr
 
 ```text
 genai-platform/
-├── llm_client/                  code · production LLM client (streaming, retries, fallback, cost)
+├── llm_client/                  code · LLM client (streaming, retries, fallback, cost)
 ├── llm_evals/                   code · eval harness: dataset → runner → graders → report (CLI: python -m llm_evals)
 ├── spec/                        IN  · task rules, one folder per task
 │   └── commit_extraction/
