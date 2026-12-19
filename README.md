@@ -9,7 +9,7 @@ production system. Monorepo, one Python module per topic.
 | Module | What it does | Docs |
 |---|---|---|
 | `llm_client` | LLM client on top of the Anthropic SDK: streaming, retries, fallback, timeouts, cost per call | [llm_client/README.md](llm_client/README.md) |
-| `llm_evals` | Reproducible eval harness: dataset → runner → graders → report, plus error-analysis and split tools | [llm_evals/README.md](llm_evals/README.md) |
+| `llm_evals` | Reproducible eval harness: dataset → runner → graders → report, plus error-analysis and split tools. *Reproducible* = same measurement process, not same output ([what it means](llm_evals/README.md#what-reproducible-means-here)) | [llm_evals/README.md](llm_evals/README.md) |
 
 ## How an eval works (in one minute)
 
