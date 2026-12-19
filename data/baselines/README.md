@@ -1,5 +1,7 @@
 # Baselines
 
+[← genai-platform](../../README.md)
+
 Copies of the eval runs worth keeping. `data/runs/` is git-ignored; this folder is the **only place
 where what the model answered is versioned**.
 

@@ -1,5 +1,7 @@
 # llm_evals — reproducible eval harness
 
+[← genai-platform](../README.md) · related: [spec](../spec/README.md) · [baselines](../data/baselines/README.md) · [error analysis](../data/error_analysis/commit_extraction-2026-12/README.md)
+
 Measures, in a **reproducible and diffable** way, whether the SUT (the LLM client from `llm_client`)
 correctly extracts structured-output metadata from PR/commit text.
 
@@ -155,6 +157,27 @@ What each run taught:
   `config`, model `null`), is a borderline case where the model said `null` in 2 of 3 runs. With one
   sample per case that can't be told apart from noise, and tuning the prompt until it passes would be
   overfitting to 8 cases.
+
+### Golden v2 (2026-12-12)
+
+Re-baseline on [golden v2](../data/datasets/commit_extraction/golden_v2.jsonl) (40 cases) with the
+spec-based prompt: **k = 3 runs**, kept in
+[`data/baselines/run-3-golden-v2/`](../data/baselines/run-3-golden-v2/). Not comparable with runs
+0–2 (golden and prompt both changed; the series is cut here).
+
+| Field | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| `type` | 92.5% | 92.5% | 95% |
+| `scope` (judge) | 72.5% | 75% | 72.5% |
+| `breaking_change` | 100% | 100% | 100% |
+| `issues` | 92.5% | 92.5% | 92.5% |
+
+Split: 26 regression / 14 capability. Reading the 14 capability cases found **2 labeling errors**
+(fixed afterwards, so this run no longer matches the current golden: a new baseline is needed) and
+real model failures where the spec is clear (PR numbers counted as issues, class names used as
+scope). What each baseline file is for: [`data/baselines/README.md`](../data/baselines/README.md).
+
+### Week 2 limits
 
 Known limits of this baseline: 8 hand-written cases, 1 sample per case (no variance reported), judge not
 validated against human labels (C-D3). Prompt examples are deliberately **not** taken from the eval set.

@@ -1,14 +1,30 @@
 # genai-platform
 
-GenAI platform lab (a learning portfolio). Monorepo with one module per topic.
+A GenAI platform lab (learning portfolio): a production-grade LLM client and a reproducible eval
+harness, built one competency at a time. Monorepo, one Python module per topic.
 
 ## Modules
 
-- **`llm_client`** — production-ready LLM client layer on top of the Anthropic SDK
-  (streaming, retries, fallback, timeouts, cost/token observability). Documented below.
-- **`llm_evals`** — reproducible eval harness (`dataset → runner → grader → report`).
-  Runs end-to-end against the real API; baseline and what it taught in
-  [`llm_evals/README.md`](llm_evals/README.md#baseline-real-runs-2026-11-18).
+| Module | What it does | Docs |
+|---|---|---|
+| `llm_client` | Production LLM client on top of the Anthropic SDK: streaming, retries, fallback, timeouts, cost per call | [llm_client/README.md](llm_client/README.md) |
+| `llm_evals` | Reproducible eval harness: dataset → runner → graders → report, plus error-analysis and split tools | [llm_evals/README.md](llm_evals/README.md) |
+
+## How an eval works (in one minute)
+
+1. **Spec** — the task rules, written once: [`spec/`](spec/README.md). The model gets `rules.md` as
+   its prompt; labelers follow `rules.md` + `labeling.md`.
+2. **Golden set** — the cases with the right answer, labeled by applying the spec:
+   [`data/datasets/`](data/datasets/commit_extraction/).
+3. **Run** — the runner sends each case to the model and **freezes** the raw answers in
+   `data/runs/<run_id>/`. Generation and grading are separate steps.
+4. **Grade + report** — code checks the closed fields, an LLM judge the semantic one (`scope`); the
+   report gives accuracy per field and per case. See [`llm_evals/README.md`](llm_evals/README.md).
+5. **Keep what matters** — runs worth keeping become [baselines](data/baselines/README.md);
+   `split` labels each case **regression** (always right) or **capability** (still failing).
+
+Before building the golden set we read real model outputs and grouped the failures:
+[error analysis](data/error_analysis/commit_extraction-2026-12/README.md).
 
 ## Repository layout
 
@@ -48,22 +64,7 @@ genai-platform/
 `data/runs/<run_id>/traces.jsonl` (frozen) → graders → `data/runs/<run_id>/report.json`. Runs worth keeping
 are copied to `data/baselines/`.
 
----
-
-## llm_client
-
-A production-ready LLM client layer on top of the Anthropic SDK. Not a bare
-`messages.create()` call: it's everything around it —streaming, retries, fallback,
-timeouts and cost/token observability— that keeps a workflow from falling over
-when the provider returns a 429/529 under load.
-
-## Why it exists
-
-Every production GenAI system rests on a reliable, observable client layer.
-Without one, RAG, agents and evals are built on sand. This repo is the first
-brick of a future *model gateway*.
-
-## Running locally
+## Getting started
 
 ### 1. Set up the virtual environment
 
@@ -84,7 +85,7 @@ pip install -e ".[dev]"
 python -m pytest -q                # SDK and LLM are faked — no API calls, no spend
 ```
 
-### 3. Real run (hits the API, costs a few cents)
+### 3. Real runs (hit the API, cost a few cents)
 
 You need an API key from the [Claude Console](https://console.anthropic.com) (API usage is
 billed separately; a Claude Pro/Max subscription does not include it). Put it in a `.env`
@@ -108,80 +109,12 @@ ANTHROPIC_BASE_URL=https://api.anthropic.com python examples/real_run.py
 
 If `ANTHROPIC_BASE_URL` is not set in your environment, you can drop that prefix.
 
-## Contract
+## Where to read more
 
-`ProductionLLMClient.complete()` **never** propagates a network/SDK exception
-upward. It always returns an `LLMResult` with a `status`:
-
-| status | meaning |
+| Doc | Explains |
 |---|---|
-| `ok` | **complete** response (primary or fallback); `stop_reason` end_turn / stop_sequence |
-| `truncated` | the model hit `max_tokens`: `text` is a **partial** answer (kept; the caller decides) |
-| `refused` | the model declined (`stop_reason="refusal"`; category in `reason`) |
-| `error` | **permanent** error (400/401/403/404/422): the request must be fixed |
-| `unavailable` | primary retries **and** fallback exhausted: graceful degradation |
-
-## Design decisions & trade-offs
-
-- **Only transient errors are retried** (429, 529, connection errors). Permanent
-  ones fail fast: retrying them returns the same error and burns latency/money.
-- **Fallback fires only on transient errors**, not permanent ones (another model
-  won't fix a malformed prompt).
-- **HTTP 200 is not "ok".** A reply cut at `max_tokens` or a refusal arrives as a
-  successful response; mapping it to `ok` would let callers treat a partial answer
-  as a complete one (in the eval harness, a truncated judge verdict was silently
-  graded "incorrect"). Neither is retried nor sent to the fallback: truncation is
-  fixed by the caller (raise `max_tokens` / tighten the prompt), a refusal is a
-  policy decision. The raw `stop_reason` is kept on every result.
-- **`max_retries` is configurable (default 3).** More retries = more resilience but
-  worse tail latency (p99): each retry adds wait + a new call.
-- **Explicit timeout (default 30s).** Short protects p99 but kills legitimately slow
-  calls; long avoids false negatives but leaves the workflow hanging.
-- **Cost uses dated prices** (`pricing.py`, verified 2026-06-30). Unknown model →
-  cost 0 (we don't invent prices). Prices change: re-check them.
-
-## Known risks (what it does NOT solve yet)
-
-- **Falling back to a cheaper model can silently degrade quality.** For a *quality
-  gate* (e.g. code review) this is dangerous: better `unavailable` + human review
-  than a worse review treated as trustworthy. Per-task fallback policy is future work.
-- **The trace logs the full `LLMResult`**: it must not include PII in `text` in a
-  real environment (pending, C-E6).
-- Cost is per *request*, not per *workflow*: aggregation by business unit is built
-  on top (C-F1).
-
-## How it's evaluated
-
-- `tests/test_retries.py` — transient on primary → fallback → `ok`; primary ok marks
-  `used_fallback=False`.
-- `tests/test_degradation.py` — primary + fallback both fail → `unavailable` (no
-  exception); permanent → `error` without trying the fallback.
-- `tests/test_cost.py` — correct cost; cache read = 0.1× of base input; unknown
-  model costs 0.
-- CI (`.github/workflows/ci.yml`) runs the suite on every push/PR.
-
-## Real run (end-to-end trace)
-
-Output of `python examples/real_run.py` against `api.anthropic.com` (2026-08-25):
-
-```text
-INFO HTTP Request: POST https://api.anthropic.com/v1/messages "HTTP/1.1 200 OK"
-INFO trace {'text': 'Hello', 'model': 'claude-sonnet-4-6', 'status': 'ok',
-            'input_tokens': 22, 'output_tokens': 4, 'cache_read': 0, 'cache_write': 0,
-            'latency_s': 1.338, 'cost_usd': 0.000126, 'used_fallback': False, 'reason': None}
-----------------------------------------
-status     : ok
-model      : claude-sonnet-4-6
-text       : Hello
-in/out tok : 22 / 4
-latency_s  : 1.338
-cost_usd   : 0.000126
-```
-
-The structured trace (tokens, per-call cost, latency, `used_fallback`) is the seed
-of tracing (C-E1) and cost budgeting (C-F1).
-
-## Next version
-
-Per-task fallback policy, async for concurrency, real prompt-caching
-instrumentation (C-A4), and PII redaction in the trace (C-E6).
+| [llm_client/README.md](llm_client/README.md) | Client contract (`status`), design trade-offs, known risks |
+| [llm_evals/README.md](llm_evals/README.md) | Harness flow, how the pieces relate, CLI, baseline history |
+| [spec/README.md](spec/README.md) | Where the task rules live and why `rules.md` and `labeling.md` are separate |
+| [data/baselines/README.md](data/baselines/README.md) | What a baseline is for and what each of its files serves |
+| [data/error_analysis/…/README.md](data/error_analysis/commit_extraction-2026-12/README.md) | The error-analysis study: sample, notes, taxonomy |
