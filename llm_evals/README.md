@@ -1,6 +1,6 @@
 # llm_evals — reproducible eval harness
 
-[← genai-platform](../README.md) · related: [spec](../spec/README.md) · [baselines](../data/baselines/README.md) · [error analysis](../data/error_analysis/commit_extraction-2026-12/README.md)
+[← genai-platform](../README.md) · related: [spec](../tasks/commit_extraction/spec/README.md) · [baselines](../tasks/commit_extraction/baselines/README.md) · [error analysis](../tasks/commit_extraction/error_analysis/README.md)
 
 Measures, in a **reproducible and diffable** way, whether the SUT (the LLM client from `llm_client`)
 correctly extracts structured-output metadata from PR/commit text.
@@ -12,7 +12,7 @@ correctly extracts structured-output metadata from PR/commit text.
 | **Eval** | A way to measure one behaviour of an LLM system: **cases + the rule that decides if an answer is right** | "Extract type/scope/breaking/issues from a commit": golden v2 + graders |
 | **Eval suite** | All the evals of a system | One eval today; the changelog stage will add a second |
 | **Eval harness** | **The machinery that runs evals end to end**: load cases, call the SUT, freeze answers, grade, report | This module: runner, graders, report, CLI, split |
-| **SUT** (system under test) | What is being evaluated | Model + prompt (`spec/.../rules.md`) + parameters |
+| **SUT** (system under test) | What is being evaluated | Model + prompt (`tasks/<task>/spec/rules.md`) + parameters |
 
 This is a **system (application) eval**: it measures whether *this* system does *this* task well,
 not what the model knows in general (that's a model benchmark, e.g. MMLU). Calling the model is part
@@ -20,19 +20,19 @@ of the eval: to measure a behaviour you have to trigger it.
 
 ## How an eval works (in one minute)
 
-1. **Spec** — the task rules, written once: [`spec/`](../spec/README.md). The model gets `rules.md`
+1. **Spec** — the task rules, written once: [`spec/`](../tasks/commit_extraction/spec/README.md). The model gets `rules.md`
    as its prompt; labelers follow `rules.md` + `labeling.md`.
 2. **Golden set** — the cases with the right answer, labeled by applying the spec:
-   [`data/datasets/`](../data/datasets/commit_extraction/).
+   [`datasets/`](../tasks/commit_extraction/datasets/).
 3. **Run** — the runner sends each case to the SUT and **freezes** the raw answers in
-   `data/runs/<run_id>/`. Generation and grading are separate steps.
+   `tasks/<task>/runs/<run_id>/`. Generation and grading are separate steps.
 4. **Grade + report** — code checks the closed fields, an LLM judge the semantic one (`scope`); the
    report gives accuracy per field and per case.
-5. **Keep what matters** — runs worth keeping become [baselines](../data/baselines/README.md);
+5. **Keep what matters** — runs worth keeping become [baselines](../tasks/commit_extraction/baselines/README.md);
    `split` labels each case **regression** (always right) or **capability** (still failing).
 
 Before building the golden set we read real model outputs and grouped the failures:
-[error analysis](../data/error_analysis/commit_extraction-2026-12/README.md).
+[error analysis](../tasks/commit_extraction/error_analysis/README.md).
 
 ## What "reproducible" means here
 
@@ -64,7 +64,7 @@ you analyze doesn't disappear when you re-generate.
 ## Flow
 
 ```text
-                         data/datasets/<task>/golden_vN.jsonl  ← INPUT, versioned
+                         tasks/<task>/datasets/golden_vN.jsonl ← INPUT, versioned
                          {id, input, golden}            (one line per case)
                                  │
                                  │ dataset.load_cases()
@@ -80,7 +80,7 @@ you analyze doesn't disappear when you re-generate.
                                  │ runner writes TWO files per run:
                                  ▼
    ┌─────────────────────────────────────────────────────────────────────────────┐
-   │ OUTPUT of 1 run = data/runs/<run_id>/  (one folder per run)                    │
+   │ OUTPUT of 1 run = tasks/<task>/runs/<run_id>/  (one folder per run)            │
    │                                                                               │
    │  traces.jsonl                ← 1 LINE PER CASE (N cases → N lines)            │
    │    {case_id, input, golden, response(raw), status, stop_reason,               │
@@ -135,58 +135,57 @@ you analyze doesn't disappear when you re-generate.
   a wrong scope still gets through, which is what the eval is for. `parse_error` stays in the grader as
   defense in depth, but is no longer informative.
 
-## Spec (task rules)
+## Tasks: what the harness gets from each one
 
-The rules of the extraction task live in [`spec/commit_extraction/`](../spec/commit_extraction/), not in code:
+The harness is generic: it knows nothing about commits. Each task is a folder
+[`tasks/<task>/`](../tasks/commit_extraction/README.md) whose `task.py` gives it four things:
 
-- `rules.md` is the SUT's system prompt: the runner reads it (`runner.load_rules`) and records its content
-  and `rules_sha256` in every run's `.meta.json`. **Editing it changes the SUT**: one change per run.
-- `labeling.md` is for whoever labels the golden set (sources, exclusions, two-expert test). It is **not**
-  sent to the model: curation policy doesn't help it answer and could hint at what the test checks.
-- The `type` enum of `EXTRACTION_SCHEMA` (11 Conventional Commits types) must match the list in
-  `rules.md`; `tests/test_spec.py` checks it.
+| The harness needs… | `task.py` provides… |
+|---|---|
+| which prompt to send | `RULES_PATH` → `spec/rules.md` (the SUT's system prompt; editing it changes the SUT) |
+| which answer shape to enforce | `OUTPUT_SCHEMA` (structured outputs) |
+| which fields to report | `FIELDS` |
+| how to grade one frozen answer | `grade_case(record, judge)` |
+
+Datasets live in `tasks/<task>/datasets/`, and each run is written to `tasks/<task>/runs/<run_id>/`.
+The report records who graded it: the judge model and the hash of `task.py` (graders + judge prompt).
 
 ## Pieces
 
-| File | Role | Status |
-|---|---|---|
-| `dataset.py` | loads a golden set (`data/datasets/<task>/golden_vN.jsonl`) → `list[EvalCase]` | ✅ |
-| `runner.py` | generates and **freezes** raw outputs (`runs/<run_id>/traces.jsonl` + `meta.json`) | ✅ |
-| `graders.py` | code-based (`type`/`breaking_change`/`issues`) + llm-judge (`scope`) | ✅ |
-| `report.py` | aggregates metrics + per-case table, to disk | ✅ |
-| `__main__.py` | CLI: `run --set <golden> [--out DIR] [--fake] [--generate-only]` · `split --set <golden> --runs …` | ✅ |
-| `split.py` | regression / capability from k graded runs → `<golden>.splits.json` next to the golden (not inside it: the dataset hash must not change) | ✅ |
+| File | Role |
+|---|---|
+| `dataset.py` | loads a golden set (`tasks/<task>/datasets/golden_vN.jsonl`) → `list[EvalCase]` |
+| `runner.py` | sends each case to the SUT with the task's rules and schema; **freezes** `runs/<run_id>/traces.jsonl` + `meta.json` |
+| `report.py` | aggregates the task's grades into metrics + per-case table → `report.json` |
+| `split.py` | regression / capability from k graded runs → `<golden>.splits.json` next to the golden (not inside it: the dataset hash must not change) |
+| `__main__.py` | CLI: `run` and `split`, both with `--task` |
+| `_offline.py` | fake SUT and judge for offline tests |
 
 ## Running
 
-**Run from the repo root (`genai-platform/`).** That's where the package and `data/` live; running
-repo tooling from the repo root is the convention (like `pytest` or `make`).
+**Run from the repo root (`genai-platform/`).**
 
 ```bash
-GOLDEN=data/datasets/commit_extraction/golden_v2.jsonl
-python -m llm_evals run --set $GOLDEN                    # real API (needs a key)
-python -m llm_evals run --set $GOLDEN --fake             # offline smoke, no API spend
-python -m llm_evals run --set $GOLDEN --out /tmp/evals   # custom output base dir
-python -m llm_evals split --set $GOLDEN --runs <id1> <id2> <id3>   # regression / capability
+python -m llm_evals run   --task commit_extraction --dataset golden_v2          # real API (needs a key)
+python -m llm_evals run   --task commit_extraction --dataset golden_v2 --fake   # offline smoke, no API spend
+python -m llm_evals split --task commit_extraction --dataset golden_v2 --runs <id1> <id2> <id3>
 ```
 
-All outputs go under one **base dir**, `--out` (default `data`): one folder per run,
-`<out>/runs/<run_id>/` with `traces.jsonl`, `meta.json` and `report.json`. Re-grading an old run only needs that base
-dir plus its `run_id`. Relative paths (`--set`, and `--out` incl. its default) resolve against the
-**current working directory**; running from the repo root keeps them all consistent. (The package itself is an editable install, so it imports from any
-CWD — only these paths depend on where you run from.)
+Each run goes to `tasks/<task>/runs/<run_id>/` (`traces.jsonl`, `meta.json`, `report.json`; git-ignored).
+`--out DIR` changes the base dir (runs go to `DIR/runs/`); `--set PATH` runs an explicit JSONL instead of
+a named dataset (used by the error analysis, with `--generate-only`).
 
 ## Baseline (real runs, 2026-11-18)
 
 SUT `claude-sonnet-4-6` (fallback `claude-haiku-4-5-20251001`, not used), judge `claude-opus-4-8`,
 8 cases, 1 sample per case. Each run folder (traces + meta + report) is kept in
-[`data/baselines/`](../data/baselines/) (the regular `data/runs/` is git-ignored).
+[`baselines/`](../tasks/commit_extraction/baselines/) (the regular `runs/` is git-ignored).
 
 | Run | Change | `parse_error` | `type` | `scope` (judge) | `breaking_change` | `issues` | Cost |
 |---|---|---|---|---|---|---|---|
-| [0](../data/baselines/run-0-no-format/) | — (prompt asks for "ONLY a JSON object") | **8/8** | n/a | n/a | n/a | n/a | $0.009 |
-| [1](../data/baselines/run-1-structured/) | SUT: structured outputs (`EXTRACTION_SCHEMA`) | 0/8 | 87.5% | 87.5% | 100% | 100% | $0.013 |
-| [2](../data/baselines/run-2-scope-rule/) | SUT prompt: explicit `scope` rule · golden: 2 cases fixed | 0/8 | 100% | 87.5% | 100% | 100% | $0.016 |
+| [0](../tasks/commit_extraction/baselines/run-0-no-format/) | — (prompt asks for "ONLY a JSON object") | **8/8** | n/a | n/a | n/a | n/a | $0.009 |
+| [1](../tasks/commit_extraction/baselines/run-1-structured/) | SUT: structured outputs (`EXTRACTION_SCHEMA`) | 0/8 | 87.5% | 87.5% | 100% | 100% | $0.013 |
+| [2](../tasks/commit_extraction/baselines/run-2-scope-rule/) | SUT prompt: explicit `scope` rule · golden: 2 cases fixed | 0/8 | 100% | 87.5% | 100% | 100% | $0.016 |
 
 Dataset `dataset_sha256`: runs 0–1 `4410f00d…`, run 2 `21f9cfc8…` (computed after the fact: these
 runs predate the field, and their frozen meta is left untouched).
@@ -211,9 +210,9 @@ What each run taught:
 
 ### Golden v2 (2026-12-12)
 
-Re-baseline on [golden v2](../data/datasets/commit_extraction/golden_v2.jsonl) (40 cases) with the
+Re-baseline on [golden v2](../tasks/commit_extraction/datasets/golden_v2.jsonl) (40 cases) with the
 spec-based prompt: **k = 3 runs**, kept in
-[`data/baselines/run-3-golden-v2/`](../data/baselines/run-3-golden-v2/). Not comparable with runs
+[`baselines/run-3-golden-v2/`](../tasks/commit_extraction/baselines/run-3-golden-v2/). Not comparable with runs
 0–2 (golden and prompt both changed; the series is cut here).
 
 | Field | Run 1 | Run 2 | Run 3 |
@@ -226,7 +225,7 @@ spec-based prompt: **k = 3 runs**, kept in
 Split: 26 regression / 14 capability. Reading the 14 capability cases found **2 labeling errors**
 (fixed afterwards, so this run no longer matches the current golden: a new baseline is needed) and
 real model failures where the spec is clear (PR numbers counted as issues, class names used as
-scope). What each baseline file is for: [`data/baselines/README.md`](../data/baselines/README.md).
+scope). What each baseline file is for: [`baselines/README.md`](../tasks/commit_extraction/baselines/README.md).
 
 ### Week 2 limits
 

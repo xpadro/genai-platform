@@ -1,6 +1,14 @@
-"""Piece 3 of the harness: the graders.
+"""Task: commit extraction — the task's plugin for the harness (llm_evals).
 
-They read the frozen RAW response, parse it, and emit a verdict per field.
+Extract type / scope / breaking_change / issues from a PR or commit message.
+The harness is generic; everything specific to this task is here:
+
+- RULES_PATH     the SUT's system prompt (spec/rules.md)
+- OUTPUT_SCHEMA  the answer's shape, enforced by the API (structured outputs)
+- FIELDS         the fields graded and reported
+- grade_case()   how one frozen answer is graded
+
+The graders read the frozen RAW response, parse it, and emit a verdict per field.
 The json.loads lives here: if the raw doesn't parse, that's a GRADE (parse_error), not a crash.
 LB2 boundary: code-based for the enumerable fields (type/breaking_change/issues),
 LLM-judge for the open-vocabulary one (scope).
@@ -9,8 +17,48 @@ LLM-judge for the open-vocabulary one (scope).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from llm_client import LLMClient
+
+TASK_DIR = Path(__file__).resolve().parent
+
+# The rules live in the spec, not in code: one source for the SUT prompt and for
+# whoever labels the golden set (spec/labeling.md). Editing rules.md changes the
+# SUT, so its content and hash are recorded in every run's meta.
+RULES_PATH = TASK_DIR / "spec" / "rules.md"
+
+# Conventional Commits types, as in commitlint's config-conventional. Must match the
+# list in rules.md (tests/test_spec.py checks it): the schema enforces the same set
+# the prompt describes.
+TYPES = (
+    "feat", "fix", "perf", "refactor", "docs", "style",
+    "test", "build", "ci", "chore", "revert",
+)
+
+# Output contract of the SUT, enforced by the API (structured outputs): the reply
+# is always parseable JSON of this shape. It guarantees FORM, not content: a
+# wrong scope or a made-up issue still gets through, and catching it is the eval's job.
+# - scope: required but nullable -> "no scope" is an explicit null, never a missing key.
+# - issues: plain strings, no pattern -> issue-key conventions vary per team/tool, and
+#   a pattern would force the model to bend a "#123" into shape, hiding the error.
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "type": {
+            "type": "string",
+            "enum": list(TYPES),
+        },
+        "scope": {"type": ["string", "null"]},
+        "breaking_change": {"type": "boolean"},
+        "issues": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["type", "scope", "breaking_change", "issues"],
+    "additionalProperties": False,
+}
+
+
+FIELDS = ["type", "scope", "breaking_change", "issues"]
 
 # --- Code-based graders (deterministic, 0 LLM calls) ---
 
@@ -35,9 +83,7 @@ def grade_issues(predicted: list[str] | None, golden: list[str]) -> bool:
 
 # --- LLM-judge grader (for scope; open vocabulary) ---
 
-JUDGE_MODEL = "claude-opus-4-8"  # decoupled; ideally different from/superior to the SUT
-
-# The judge applies the same scope criterion as spec/commit_extraction/rules.md: same
+# The judge applies the same scope criterion as spec/rules.md: same
 # part with different wording matches; a broader, narrower or different part doesn't
 # (the spec says a named part is used "as written", not mapped to a broader area).
 # Examples are generic on purpose: never golden cases. Its hash goes into each report.

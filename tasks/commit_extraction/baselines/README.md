@@ -1,8 +1,8 @@
 # Baselines
 
-[← genai-platform](../../README.md)
+[← task](../README.md)
 
-Copies of the eval runs worth keeping. `data/runs/` is git-ignored; this folder is the **only place
+Copies of the eval runs worth keeping. `runs/` is git-ignored; this folder is the **only place
 where what the model answered is versioned**.
 
 ## Why keep them if the golden set is already in git?
@@ -16,7 +16,7 @@ that can't be regenerated:
 
 ## What each file is for
 
-Every baseline is a copy of one `data/runs/<run_id>/` folder:
+Every baseline is a copy of one `runs/<run_id>/` folder:
 
 | File | What it is | What it's for |
 |---|---|---|
@@ -27,14 +27,14 @@ Every baseline is a copy of one `data/runs/<run_id>/` folder:
 If you ever need the exact golden of an old run, its `dataset_sha256` lets you find it in git.
 
 **Who graded it:** since 2026-12-19, `report.json` records the judge (`grading.judge_model` +
-`scope_judge_prompt_sha256`). Baselines 0–3 predate this and don't. The graders' code version is still
+`task_graders_sha256`). Baselines 0–3 predate this and don't. The graders' code version is still
 not recorded.
 
 ## Rules
 
 - **Never overwrite a baseline.** A run is an immutable snapshot. A new baseline goes in a new folder.
 - **Name = order + what changed** (`run-4-golden-v2-fixed`), and add a row to the baseline table in
-  [`llm_evals/README.md`](../../llm_evals/README.md#baseline-real-runs-2026-11-18) saying what it taught.
+  [`llm_evals/README.md`](../../../llm_evals/README.md#baseline-real-runs-2026-11-18) saying what it taught.
 - A baseline is comparable only with runs on the same golden (`dataset_sha256`). When the golden
   changes, the series is cut and a new baseline (re-baseline) is the new starting point.
 

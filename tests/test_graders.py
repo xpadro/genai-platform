@@ -8,7 +8,7 @@ import json
 
 import pytest
 from llm_client import LLMResult
-from llm_evals.graders import (
+from tasks.commit_extraction.task import (
     grade_case,
     grade_issues,
     grade_type,

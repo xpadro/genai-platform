@@ -19,6 +19,7 @@ import json
 import pytest
 
 from llm_evals.__main__ import run_eval
+from tasks.commit_extraction import task
 from llm_evals.runner import dataset_sha256
 
 # FakeSUT returns this SAME extraction for every case:
@@ -80,7 +81,7 @@ def test_offline_pipeline_reports_exact_accuracy_and_freezes_one_line_per_case(t
     out_dir = tmp_path / "out"
 
     # ACT
-    report = run_eval(cases_path, out_dir, fake=True)
+    report = run_eval(task, cases_path, out_dir, fake=True)
 
     # ASSERT 1 — returned report: exact numbers (approx for floats).
     summary = report["summary"]
@@ -110,7 +111,7 @@ def test_offline_pipeline_reports_exact_accuracy_and_freezes_one_line_per_case(t
     assert len(list((out_dir / "runs").glob("*/report.json"))) == 1
 
     # The report says who graded it (judge model + prompt hash).
-    assert set(report["grading"]) == {"judge_model", "scope_judge_prompt_sha256"}
+    assert set(report["grading"]) == {"judge_model", "task_graders_sha256"}
 
     # ASSERT 3 — the report on disk IS the returned report (persisted, diffable).
     assert json.loads(report_path.read_text(encoding="utf-8")) == report

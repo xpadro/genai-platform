@@ -14,11 +14,11 @@ from pathlib import Path
 
 from .runner import run_dir
 
-FIELDS = ["type", "scope", "breaking_change", "issues"]
+def build_report(grades: list[dict], fields: list[str]) -> dict:
+    """Pure aggregation: grades (from the task's grade_case) -> report dict. No I/O.
 
-
-def build_report(grades: list[dict]) -> dict:
-    """Pure aggregation: grades (from grade_case) -> report dict. No I/O."""
+    `fields` comes from the task (task.FIELDS): the harness doesn't know them.
+    """
     n_total = len(grades)
 
     # count how many grades have each outcome
@@ -30,7 +30,7 @@ def build_report(grades: list[dict]) -> dict:
 
     # Field accuracy ONLY over graded cases (Decision 1). Guard division by zero.
     field_accuracy: dict[str, float | None] = {}
-    for field in FIELDS:
+    for field in fields:
         # proportion of graded cases whose fields[field] is True.
         # If n_graded == 0 -> None (undefined), not 0.0.
         if n_graded == 0:
@@ -52,7 +52,7 @@ def build_report(grades: list[dict]) -> dict:
     }
 
 
-def write_report(report: dict, run_id: str, out_dir: str | Path = "data") -> Path:
+def write_report(report: dict, run_id: str, out_dir: str | Path) -> Path:
     """Write the report to disk as JSON (machine-readable, diffable)."""
     out = run_dir(out_dir, run_id)
     out.mkdir(parents=True, exist_ok=True)

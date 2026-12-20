@@ -16,61 +16,31 @@ from llm_client import LLMClient
 
 from .dataset import EvalCase
 
-# The task rules live in the spec, not in code: one source for the SUT prompt and
-# for whoever labels the golden set (spec/commit_extraction/labeling.md). Editing
-# rules.md changes the SUT, so its content and hash are recorded in every run's meta.
-RULES_PATH = Path(__file__).resolve().parent.parent / "spec" / "commit_extraction" / "rules.md"
-
-# Conventional Commits types, as in commitlint's config-conventional. Must match the
-# list in rules.md (tests/test_spec.py checks it): the schema enforces the same set
-# the prompt describes.
-TYPES = (
-    "feat", "fix", "perf", "refactor", "docs", "style",
-    "test", "build", "ci", "chore", "revert",
-)
-
-
 def run_dir(out_dir: str | Path, run_id: str) -> Path:
     """Everything one run produces lives together: <out>/runs/<run_id>/
     (traces.jsonl, meta.json and, once graded, report.json)."""
     return Path(out_dir) / "runs" / run_id
 
 
-def load_rules(path: str | Path = RULES_PATH) -> str:
-    """The SUT's system prompt: the task rules, read from the spec."""
+def load_rules(path: str | Path) -> str:
+    """The SUT's system prompt: the task rules, read from the task's spec/rules.md."""
     return Path(path).read_text(encoding="utf-8").strip()
-
-
-# Output contract of the SUT, enforced by the API (structured outputs): the reply
-# is always parseable JSON of this shape. It guarantees FORM, not content: a
-# wrong scope or a made-up issue still gets through, and catching it is the eval's job.
-# - scope: required but nullable -> "no scope" is an explicit null, never a missing key.
-# - issues: plain strings, no pattern -> issue-key conventions vary per team/tool, and
-#   a pattern would force the model to bend a "#123" into shape, hiding the error.
-EXTRACTION_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "type": {
-            "type": "string",
-            "enum": list(TYPES),
-        },
-        "scope": {"type": ["string", "null"]},
-        "breaking_change": {"type": "boolean"},
-        "issues": {"type": "array", "items": {"type": "string"}},
-    },
-    "required": ["type", "scope", "breaking_change", "issues"],
-    "additionalProperties": False,
-}
 
 
 def run(
     cases: list[EvalCase],
     client: LLMClient,
-    out_dir: str | Path = "data",
+    out_dir: str | Path,
     max_tokens: int = 1024,
     dataset: str | None = None,
-    rules_path: str | Path = RULES_PATH,
+    *,
+    rules_path: str | Path,
+    output_schema: dict,
 ) -> str:
+    """Generate one answer per case and FREEZE them: <out>/runs/<run_id>/.
+
+    Generic: the task provides the rules (the system prompt) and the output schema.
+    """
     system = load_rules(rules_path)
 
     run_id = datetime.now().strftime("%Y-%m-%dT%H-%M-%S-%f")
@@ -87,7 +57,7 @@ def run(
                 system=system,
                 messages=[{"role": "user", "content": case.input}],
                 max_tokens=max_tokens,
-                output_schema=EXTRACTION_SCHEMA,
+                output_schema=output_schema,
             )
             record = {
                 "case_id": case.id,
@@ -119,7 +89,7 @@ def run(
         "system": system,
         "rules_path": str(rules_path),
         "rules_sha256": dataset_sha256(rules_path),
-        "output_schema": EXTRACTION_SCHEMA,
+        "output_schema": output_schema,
         "n_cases": len(cases),
     }
     meta_path.write_text(
@@ -139,7 +109,7 @@ def dataset_sha256(path: str | Path) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def load_generations(run_id: str, out_dir: str | Path = "data") -> list[dict]:
+def load_generations(run_id: str, out_dir: str | Path) -> list[dict]:
     """Reload a frozen run from disk into records — the inverse of `run`.
 
     This is the seam between generation and grading, and it goes through DISK on

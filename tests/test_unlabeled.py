@@ -6,7 +6,8 @@ import pytest
 
 from llm_evals.__main__ import run_eval
 from llm_evals.dataset import load_cases
-from llm_evals.graders import grade_case
+from tasks.commit_extraction import task
+from tasks.commit_extraction.task import grade_case
 
 UNLABELED = [
     {"id": "angular-abc1234", "input": "fix typo", "selection": "random"},
@@ -44,7 +45,7 @@ def test_generate_only_freezes_traces_and_writes_no_report(tmp_path):
     _write_jsonl(sample, UNLABELED)
     out = tmp_path / "out"
 
-    result = run_eval(sample, out, fake=True, generate_only=True)
+    result = run_eval(task, sample, out, fake=True, generate_only=True)
 
     assert result is None
     (generations,) = (out / "runs").glob("*/traces.jsonl")
@@ -60,6 +61,6 @@ def test_full_run_on_unlabeled_set_fails_instead_of_reporting(tmp_path):
     out = tmp_path / "out"
 
     with pytest.raises(ValueError, match="no golden"):
-        run_eval(sample, out, fake=True)
+        run_eval(task, sample, out, fake=True)
 
     assert not list((out / "runs").glob("*/report.json"))

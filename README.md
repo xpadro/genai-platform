@@ -26,36 +26,23 @@ Where every input lives and where every result is written. **IN** = input you wr
 
 ```text
 genai-platform/
-├── llm_client/                  code · LLM client (streaming, retries, fallback, cost)
-├── llm_evals/                   code · eval harness: dataset → runner → graders → report (CLI: python -m llm_evals)
-├── spec/                        IN  · task rules, one folder per task
-│   └── commit_extraction/
-│       ├── rules.md                   the SUT's system prompt (editing it changes the SUT)
-│       └── labeling.md                how the golden set is curated (for labelers; not sent to the model)
-├── data/
-│   ├── datasets/                IN  · what we measure against, one folder per task
-│   │   └── commit_extraction/
-│   │       ├── golden_v1.jsonl        8 hand-written cases (Week 2)
-│   │       ├── golden_v2.jsonl        40 cases: real + constructed, labeled per spec
-│   │       └── golden_v2.splits.json  regression / capability per case (separate: the golden's hash doesn't change)
-│   ├── runs/                    OUT · one folder per run: <run_id>/traces.jsonl, meta.json, report.json   (ignored)
-│   ├── baselines/               OUT · runs worth keeping: a named copy of a runs/<run_id>/ folder (versioned)
-│   │   ├── run-0-no-format/
-│   │   ├── run-1-structured/
-│   │   └── run-2-scope-rule/
-│   └── error_analysis/          one self-contained folder per study
-│       └── commit_extraction-2026-12/
-│           ├── sample.jsonl           IN  · 40 sampled real commits, tagged random / targeted (+ sample.meta.json)
-│           ├── runs/<run_id>/         OUT · traces generated without grading (--generate-only)
-│           ├── notes.jsonl            IN  · open-coding notes, one per trace (run_id + case_id)
-│           └── taxonomy.md            IN  · failure taxonomy from the axial coding
-├── examples/real_run.py         a single real call to the client
-└── tests/                       unit + offline end-to-end tests (no API spend)
+├── llm_client/                         code · how to call the model
+├── llm_evals/                          code · the GENERIC eval harness (any task)
+├── tasks/
+│   └── commit_extraction/              everything about one task, in one folder
+│       ├── task.py                         its plugin for the harness: schema, fields, graders
+│       ├── spec/                           rules.md (the SUT's prompt) · labeling.md (golden curation)
+│       ├── datasets/                       golden sets + splits
+│       ├── runs/<run_id>/                  scratch output of each run (git-ignored)
+│       ├── baselines/                      runs worth keeping (versioned)
+│       └── error_analysis/                 how we found out what to measure
+├── examples/real_run.py                a single real call to the client
+└── tests/                              unit + offline end-to-end tests (no API spend)
 ```
 
-**Flow of one eval run:** `data/datasets/<task>/golden_vN.jsonl` + `spec/<task>/rules.md` → runner →
-`data/runs/<run_id>/traces.jsonl` (frozen) → graders → `data/runs/<run_id>/report.json`. Runs worth keeping
-are copied to `data/baselines/`.
+**Flow of one eval run:** `tasks/<task>/datasets/golden_vN.jsonl` + `spec/rules.md` → runner →
+`tasks/<task>/runs/<run_id>/traces.jsonl` (frozen) → the task's graders → `report.json`. Runs worth
+keeping are copied to `tasks/<task>/baselines/`.
 
 ## Getting started
 
@@ -88,7 +75,7 @@ file at the repo root (already gitignored):
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-`examples/real_run.py` and `python -m llm_evals run` load it automatically via
+`examples/real_run.py` and `python -m llm_evals run ...` load it automatically via
 `python-dotenv` (installed with the `dev` extra). A variable already exported in your shell
 takes precedence over the `.env` value.
 
@@ -107,7 +94,8 @@ If `ANTHROPIC_BASE_URL` is not set in your environment, you can drop that prefix
 | Doc | Explains |
 |---|---|
 | [llm_client/README.md](llm_client/README.md) | Client contract (`status`), design trade-offs, known risks |
-| [llm_evals/README.md](llm_evals/README.md) | Harness flow, how the pieces relate, CLI, baseline history |
-| [spec/README.md](spec/README.md) | Where the task rules live and why `rules.md` and `labeling.md` are separate |
-| [data/baselines/README.md](data/baselines/README.md) | What a baseline is for and what each of its files serves |
-| [data/error_analysis/…/README.md](data/error_analysis/commit_extraction-2026-12/README.md) | The error-analysis study: sample, notes, taxonomy |
+| [llm_evals/README.md](llm_evals/README.md) | Terms (eval, harness, SUT), how an eval works, what "reproducible" means, CLI, baseline history |
+| [tasks/commit_extraction/README.md](tasks/commit_extraction/README.md) | The task and the map of its folder |
+| [tasks/…/spec/README.md](tasks/commit_extraction/spec/README.md) | Why `rules.md` and `labeling.md` are separate |
+| [tasks/…/baselines/README.md](tasks/commit_extraction/baselines/README.md) | What a baseline is for and what each of its files serves |
+| [tasks/…/error_analysis/README.md](tasks/commit_extraction/error_analysis/README.md) | The error-analysis process and its studies |

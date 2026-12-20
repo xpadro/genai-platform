@@ -45,7 +45,7 @@ def splits_path(golden: str | Path) -> Path:
     return golden.with_name(f"{golden.stem}.splits.json")
 
 
-def split_main(golden: str | Path, run_ids: list[str], out_dir: str | Path = "data") -> Path:
+def split_main(golden: str | Path, run_ids: list[str], out_dir: str | Path) -> Path:
     if len(run_ids) < 2:
         raise ValueError("need at least 2 runs: one sample can't tell signal from noise")
     expected = dataset_sha256(golden)

@@ -1,4 +1,4 @@
-"""Error analysis, step 0: pick the real commits whose traces we'll read.
+"""Error analysis, step 0: build the sample of real commits whose traces we'll read.
 
 The sample is drawn over *inputs* (commits), not traces: we only generate traces for
 what we picked. One file, one line per commit, tagged with how it was selected
@@ -12,7 +12,7 @@ Reproducible in two ways:
 This is NOT the golden set: no labels. Some of these commits will become cases later.
 
 Usage (from the repo root):
-    python -m llm_evals.sample_commits --out data/error_analysis/commit_extraction-2026-12
+    python -m tasks.commit_extraction.error_analysis.build_sample            # -> ./2026-12/
 (the targeted commits are listed in DEFAULT_TARGETED; --targeted overrides them)
 """
 from __future__ import annotations
@@ -167,7 +167,7 @@ def write_sample(out_dir: Path, records: list[dict], meta: dict) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sample real commits for error analysis.")
-    parser.add_argument("--out", default="data/error_analysis/commit_extraction-2026-12", type=Path)
+    parser.add_argument("--out", default=Path(__file__).resolve().parent / "2026-12", type=Path)
     parser.add_argument("--cutoff", default=DEFAULT_CUTOFF)
     parser.add_argument("--window", default=DEFAULT_WINDOW, type=int)
     parser.add_argument("--seed", default=DEFAULT_SEED, type=int)

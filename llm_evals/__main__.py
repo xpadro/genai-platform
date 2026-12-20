@@ -1,37 +1,51 @@
-"""CLI entry point: orchestrates the four pieces end-to-end.
+"""CLI entry point: runs an eval end to end for one task.
 
-    GOLDEN=data/datasets/commit_extraction/golden_v2.jsonl
-    python -m llm_evals run --set $GOLDEN                    # real API
-    python -m llm_evals run --set $GOLDEN --fake             # offline smoke
-    python -m llm_evals run --set $GOLDEN --out /tmp/evals   # custom output base dir
-    python -m llm_evals run --set data/error_analysis/commit_extraction-2026-12/sample.jsonl \
-        --out data/error_analysis/commit_extraction-2026-12 --generate-only   # traces only, no grading
-    python -m llm_evals split --set $GOLDEN --runs <run_id> <run_id> <run_id>  # regression/capability
+    python -m llm_evals run   --task commit_extraction --dataset golden_v2          # real API
+    python -m llm_evals run   --task commit_extraction --dataset golden_v2 --fake   # offline smoke
+    python -m llm_evals run   --task commit_extraction \\
+        --set tasks/commit_extraction/error_analysis/2026-12/sample.jsonl \\
+        --out tasks/commit_extraction/error_analysis/2026-12 --generate-only     # traces only
+    python -m llm_evals split --task commit_extraction --dataset golden_v2 --runs <id1> <id2> <id3>
 
-This is the ONLY place the four pieces are wired together. Read run_eval() top
-to bottom to see the whole pipeline:
+The harness is generic. Each task is a folder tasks/<task>/ whose task.py gives it
+the rules (RULES_PATH), the answer's shape (OUTPUT_SCHEMA), the fields (FIELDS) and
+how to grade a case (grade_case). Datasets live in tasks/<task>/datasets/, and each
+run is written to tasks/<task>/runs/<run_id>/ (traces.jsonl, meta.json, report.json).
+
+This is the ONLY place the pieces are wired together. Read run_eval() top to bottom:
 
     DATASET -> RUNNER -> [reload] -> GRADERS -> REPORT
-
-Outputs go under a single base dir (`--out`, default `data`): one folder per run,
-<out>/runs/<run_id>/ with traces.jsonl, meta.json and report.json. Relative paths
-resolve against the current working directory, so run it from the repo root.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib
 from pathlib import Path
+from types import ModuleType
 
 from llm_client import LLMClient
 
 from .dataset import load_cases
-import hashlib
-
-from .graders import JUDGE_MODEL, SCOPE_JUDGE_PROMPT, grade_case
 from .report import build_report, print_report, write_report
 from .runner import load_generations, run, run_dir
 from .split import split_main
+
+JUDGE_MODEL = "claude-opus-4-8"  # decoupled; ideally different from/superior to the SUT
+
+
+def load_task(name: str) -> ModuleType:
+    """The task's plugin: tasks/<name>/task.py."""
+    return importlib.import_module(f"tasks.{name}.task")
+
+
+def task_dir(task: ModuleType) -> Path:
+    return Path(task.__file__).resolve().parent
+
+
+def dataset_path(task: ModuleType, dataset: str) -> Path:
+    return task_dir(task) / "datasets" / f"{dataset}.jsonl"
 
 
 def _load_dotenv() -> None:
@@ -44,11 +58,7 @@ def _load_dotenv() -> None:
 
 
 def _clients(fake: bool) -> tuple[LLMClient, LLMClient]:
-    """Return (sut_client, judge_client).
-
-    Fake doubles offline; decoupled real clients otherwise (the judge is a
-    different/superior model to the SUT — see graders.JUDGE_MODEL).
-    """
+    """Return (sut_client, judge_client): fakes offline, decoupled real clients otherwise."""
     if fake:
         from ._offline import FakeJudge, FakeSUT
 
@@ -63,15 +73,16 @@ def _clients(fake: bool) -> tuple[LLMClient, LLMClient]:
 
 
 def run_eval(
+    task: ModuleType,
     cases_path: str | Path,
-    out_path: str | Path,
+    out_path: str | Path | None = None,
     fake: bool = False,
     generate_only: bool = False,
 ) -> dict | None:
     """Full pipeline, or only steps 1-2 with `generate_only` (frozen traces, no
     grading): for an error-analysis sample, where there is no golden to grade
     against and the human reads the traces. Returns the report, or None."""
-    out_path = Path(out_path)
+    out_path = Path(out_path) if out_path else task_dir(task)
 
     # 1. DATASET — versioned cases (input + golden), read from disk.
     cases = load_cases(cases_path)
@@ -80,30 +91,29 @@ def run_eval(
     sut, judge = _clients(fake)
 
     # 2. RUNNER — generate once and FREEZE the raw outputs to disk; return run_id.
-    run_id = run(cases, sut, out_path, dataset=str(cases_path))
-    print(
-        f"run_id = {run_id}  (frozen to {run_dir(out_path, run_id) / 'traces.jsonl'})"
+    run_id = run(
+        cases, sut, out_path, dataset=str(cases_path),
+        rules_path=task.RULES_PATH, output_schema=task.OUTPUT_SCHEMA,
     )
+    print(f"run_id = {run_id}  (frozen to {run_dir(out_path, run_id) / 'traces.jsonl'})")
     if generate_only:
         return None
 
-    # 3. RELOAD — read the frozen run back into records. The runner->grader seam
-    #    goes through DISK, which is what lets you re-grade without re-generating.
-    #    (load_generations is YOUR CODE in runner.py.)
+    # 3. RELOAD — read the frozen run back. The runner->grader seam goes through
+    #    DISK, which is what lets you re-grade without re-generating.
     records = load_generations(run_id, out_path)
     assert len(records) == len(cases), "N->N invariant broken on reload"
 
-    # 4. GRADERS — score each record (code-based + judge); a bad SUT is a GRADE,
-    #    not a crash (parse_error / sut_error).
-    grades = [grade_case(rec, judge) for rec in records]
+    # 4. GRADERS — the task grades each record; a bad SUT is a GRADE, not a crash.
+    grades = [task.grade_case(rec, judge) for rec in records]
 
     # 5. REPORT — aggregate, persist (diffable), and print the headline.
-    report = build_report(grades)
-    # Who graded: re-grading with another judge must leave a trace in the report
-    # (the run's meta.json describes the SUT, not the graders).
+    report = build_report(grades, task.FIELDS)
+    # Who graded: the judge model and the task's grading code (task.py holds the
+    # graders and the judge prompt), so a re-grade with other graders leaves a trace.
     report["grading"] = {
         "judge_model": judge.model,
-        "scope_judge_prompt_sha256": hashlib.sha256(SCOPE_JUDGE_PROMPT.encode()).hexdigest(),
+        "task_graders_sha256": hashlib.sha256(Path(task.__file__).read_bytes()).hexdigest(),
     }
     path = write_report(report, run_id, out_path)
     print_report(report)
@@ -116,43 +126,31 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="llm_evals")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_run = sub.add_parser("run", help="run the eval pipeline end-to-end")
-    p_run.add_argument(
-        "--set", dest="set_path", required=True, help="path to the eval set JSONL"
-    )
-    p_run.add_argument(
-        "--fake", action="store_true", help="offline smoke test (no API spend)"
-    )
+    p_run = sub.add_parser("run", help="run an eval end to end for one task")
+    p_run.add_argument("--task", required=True, help="task folder name under tasks/")
+    which = p_run.add_mutually_exclusive_group(required=True)
+    which.add_argument("--dataset", help="dataset name in tasks/<task>/datasets/ (e.g. golden_v2)")
+    which.add_argument("--set", dest="set_path", type=Path, help="explicit path to a JSONL set")
+    p_run.add_argument("--fake", action="store_true", help="offline smoke test (no API spend)")
+    p_run.add_argument("--generate-only", action="store_true",
+                       help="only generate and freeze the traces (no grading): for error-analysis samples")
+    p_run.add_argument("--out", dest="out_path", type=Path,
+                       help="base dir for runs/<run_id>/ (default: tasks/<task>/)")
 
-    p_run.add_argument(
-        "--generate-only",
-        action="store_true",
-        help="only generate and freeze the traces (no grading): for error-analysis samples",
-    )
-    p_run.add_argument(
-        "--out",
-        dest="out_path",
-        required=False,
-        default=Path("data"),
-        help="output directory",
-        type=Path,
-    )
-
-    p_split = sub.add_parser(
-        "split", help="assign regression/capability from k graded runs of the same dataset"
-    )
-    p_split.add_argument("--set", dest="set_path", required=True, help="golden set JSONL")
+    p_split = sub.add_parser("split", help="regression/capability from k graded runs of one dataset")
+    p_split.add_argument("--task", required=True)
+    p_split.add_argument("--dataset", required=True)
     p_split.add_argument("--runs", nargs="+", required=True, help="run_ids (k >= 2)")
-    p_split.add_argument("--out", dest="out_path", default=Path("data"), type=Path,
-                         help="base dir where runs/<run_id>/ live")
+    p_split.add_argument("--out", dest="out_path", type=Path,
+                         help="base dir where runs/<run_id>/ live (default: tasks/<task>/)")
 
     args = parser.parse_args()
+    task = load_task(args.task)
     if args.command == "split":
-        split_main(args.set_path, args.runs, args.out_path)
+        split_main(dataset_path(task, args.dataset), args.runs, args.out_path or task_dir(task))
     elif args.command == "run":
-        run_eval(
-            args.set_path, args.out_path, fake=args.fake, generate_only=args.generate_only
-        )
+        cases_path = args.set_path or dataset_path(task, args.dataset)
+        run_eval(task, cases_path, args.out_path, fake=args.fake, generate_only=args.generate_only)
 
 
 if __name__ == "__main__":

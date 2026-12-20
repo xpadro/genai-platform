@@ -10,6 +10,7 @@ bias — a run that fails to parse everything would look "merely bad" instead of
 import pytest
 
 from llm_evals.report import build_report
+from tasks.commit_extraction.task import FIELDS
 
 # --- Helpers: build grade dicts exactly as grade_case emits them ---
 
@@ -48,7 +49,7 @@ def test_all_graded_field_accuracy():
         graded("c", type_=False, scope=True, breaking_change=True, issues=False),
         graded("d", type_=True, scope=True, breaking_change=False, issues=True),
     ]
-    s = build_report(grades)["summary"]
+    s = build_report(grades, FIELDS)["summary"]
 
     # assert n_total, n_graded, outcomes, and field_accuracy.
     # (type: 3/4, scope: 3/4, breaking_change: 3/4, issues: 2/4)
@@ -75,7 +76,7 @@ def test_mixed_outcomes_denominator():
         parse_error("c"),
         sut_error("d"),
     ]
-    s = build_report(grades)["summary"]
+    s = build_report(grades, FIELDS)["summary"]
 
     # YOUR CODE: n_total is 4 but n_graded is 2; outcomes counts all three kinds;
     # field_accuracy is computed ONLY over the 2 graded (e.g. type == 1/2), NOT
@@ -98,7 +99,7 @@ def test_mixed_outcomes_denominator():
 
 def test_zero_graded_is_none_not_zero():
     grades = [parse_error("a"), sut_error("b")]
-    s = build_report(grades)["summary"]
+    s = build_report(grades, FIELDS)["summary"]
 
     # YOUR CODE: n_graded == 0, and EVERY field in field_accuracy is None
     # (undefined), never 0.0. This is the test that must never silently flip.

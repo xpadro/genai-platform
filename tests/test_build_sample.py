@@ -1,6 +1,6 @@
 import random
 
-from llm_evals.sample_commits import (
+from tasks.commit_extraction.error_analysis.build_sample import (
     Commit,
     build_sample,
     is_merge,
