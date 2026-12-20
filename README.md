@@ -11,21 +11,13 @@ production system. Monorepo, one Python module per topic.
 | `llm_client` | LLM client on top of the Anthropic SDK: streaming, retries, fallback, timeouts, cost per call | [llm_client/README.md](llm_client/README.md) |
 | `llm_evals` | Reproducible eval harness: dataset → runner → graders → report, plus error-analysis and split tools. *Reproducible* = same measurement process, not same output ([what it means](llm_evals/README.md#what-reproducible-means-here)) | [llm_evals/README.md](llm_evals/README.md) |
 
-## How an eval works (in one minute)
+## What this repo does, in short
 
-1. **Spec** — the task rules, written once: [`spec/`](spec/README.md). The model gets `rules.md` as
-   its prompt; labelers follow `rules.md` + `labeling.md`.
-2. **Golden set** — the cases with the right answer, labeled by applying the spec:
-   [`data/datasets/`](data/datasets/commit_extraction/).
-3. **Run** — the runner sends each case to the model and **freezes** the raw answers in
-   `data/runs/<run_id>/`. Generation and grading are separate steps.
-4. **Grade + report** — code checks the closed fields, an LLM judge the semantic one (`scope`); the
-   report gives accuracy per field and per case. See [`llm_evals/README.md`](llm_evals/README.md).
-5. **Keep what matters** — runs worth keeping become [baselines](data/baselines/README.md);
-   `split` labels each case **regression** (always right) or **capability** (still failing).
-
-Before building the golden set we read real model outputs and grouped the failures:
-[error analysis](data/error_analysis/commit_extraction-2026-12/README.md).
+An **eval** measures one behaviour of an LLM system: a set of cases with the right answer, plus the
+rule that decides whether an answer is right. The **eval harness** (`llm_evals`) is the machinery
+that runs an eval end to end: it sends the cases to the system under test, freezes the answers,
+grades them and writes a report. How it works, step by step, and the terms used:
+[llm_evals/README.md](llm_evals/README.md#how-an-eval-works-in-one-minute).
 
 ## Repository layout
 

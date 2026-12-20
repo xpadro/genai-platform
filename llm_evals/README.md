@@ -5,7 +5,36 @@
 Measures, in a **reproducible and diffable** way, whether the SUT (the LLM client from `llm_client`)
 correctly extracts structured-output metadata from PR/commit text.
 
-### What "reproducible" means here
+## Terms
+
+| Term | What it is | Here |
+|---|---|---|
+| **Eval** | A way to measure one behaviour of an LLM system: **cases + the rule that decides if an answer is right** | "Extract type/scope/breaking/issues from a commit": golden v2 + graders |
+| **Eval suite** | All the evals of a system | One eval today; the changelog stage will add a second |
+| **Eval harness** | **The machinery that runs evals end to end**: load cases, call the SUT, freeze answers, grade, report | This module: runner, graders, report, CLI, split |
+| **SUT** (system under test) | What is being evaluated | Model + prompt (`spec/.../rules.md`) + parameters |
+
+This is a **system (application) eval**: it measures whether *this* system does *this* task well,
+not what the model knows in general (that's a model benchmark, e.g. MMLU). Calling the model is part
+of the eval: to measure a behaviour you have to trigger it.
+
+## How an eval works (in one minute)
+
+1. **Spec** — the task rules, written once: [`spec/`](../spec/README.md). The model gets `rules.md`
+   as its prompt; labelers follow `rules.md` + `labeling.md`.
+2. **Golden set** — the cases with the right answer, labeled by applying the spec:
+   [`data/datasets/`](../data/datasets/commit_extraction/).
+3. **Run** — the runner sends each case to the SUT and **freezes** the raw answers in
+   `data/runs/<run_id>/`. Generation and grading are separate steps.
+4. **Grade + report** — code checks the closed fields, an LLM judge the semantic one (`scope`); the
+   report gives accuracy per field and per case.
+5. **Keep what matters** — runs worth keeping become [baselines](../data/baselines/README.md);
+   `split` labels each case **regression** (always right) or **capability** (still failing).
+
+Before building the golden set we read real model outputs and grouped the failures:
+[error analysis](../data/error_analysis/commit_extraction-2026-12/README.md).
+
+## What "reproducible" means here
 
 The model is **not deterministic**: the same case can get a different answer on every call. So
 reproducible does **not** mean "same output every time" (impossible). It means **the same
