@@ -49,7 +49,7 @@ differ you can tell why. Five things make that true:
 |---|---|---|---|
 | 1 | **The whole SUT config is recorded** | Each run's `meta.json` stores model, params, schema and the **full prompt** (the spec's `rules.md` content + `rules_sha256`) | You can repeat the run, or explain a difference between two runs, from their `meta.json` alone |
 | 2 | **The dataset is identified by its content** | `dataset_sha256` = hash of the golden file (line endings normalized) | Same hash = same golden = runs are comparable. A path or a git commit can't tell (the file may be edited in place, or the run made with uncommitted changes) |
-| 3 | **Answers are frozen before grading** | The runner writes the raw answers to `traces.jsonl`; graders read them later | Re-grading the same answers isolates the change you made (a new grader) from the model's sampling noise |
+| 3 | **Answers are frozen before grading** | The runner writes the raw answers to `traces.jsonl`; graders read them later | Re-grading the same answers removes the **SUT's** sampling noise. Code-graded fields (`type`, `breaking_change`, `issues`) re-grade identically; the judge-graded field (`scope`) can still move a little, because **the judge also samples** (see below) |
 | 4 | **Aggregation is deterministic** | `report.py` is a pure function: same grades → same numbers | If two reports differ, the cause is the model or the judge, never the counting |
 | 5 | **Every artifact is on disk, as JSON** | `runs/<run_id>/`: traces, meta, report | **Diffable**: compare two runs file by file and see exactly which cases changed, not just that a number moved |
 
@@ -57,7 +57,9 @@ What it does **not** remove, and how it's handled:
 
 - **The model's own variance.** One answer per case can't tell signal from noise → run **k times**
   (the split uses k = 3) and look at consistency, not one number.
-- **The judge is also non-deterministic**, so re-grading with the judge can move `scope` slightly.
+- **The judge is also non-deterministic**, so re-grading the same answers can move `scope` slightly.
+  To tell a real grader change from judge noise: compare the code-graded fields (exact), re-run the
+  judge more than once on the same answers, and validate the judge against human labels (C-D3).
 - **Who graded:** `meta.json` describes the SUT; since 2026-12-19 each `report.json` also records the judge (`grading.judge_model` + `scope_judge_prompt_sha256`). Still not recorded: the graders' code version, and reports older than that date.
 
 Guiding principle: **separate generation from grading**. The runner generates and *freezes* the raw
