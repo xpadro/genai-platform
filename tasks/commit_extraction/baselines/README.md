@@ -30,6 +30,26 @@ If you ever need the exact golden of an old run, its `dataset_sha256` lets you f
 `task_graders_sha256`). Baselines 0–3 predate this and don't. The graders' code version is still
 not recorded.
 
+## When a run becomes a baseline
+
+Runs are scratch: most are thrown away. Keep a run **only when a number or a decision will depend on
+its outputs later**. The test: *would someone need these answers to justify a figure in the README or
+to compare against?*
+
+| Keep it | Example |
+|---|---|
+| **A new reference point (re-baseline)**: the golden, the spec or the model changed and the series is cut | `run-3-golden-v2`, `run-4-golden-v2-fixed` |
+| **The before and after of a change you adopt** (prompt, schema, model): the after becomes the new reference | `run-0` (fences) → `run-1` (structured outputs) |
+| **A run that taught something** you documented (a failure mode, a labeling error) | `run-0`: why the SUT got structured outputs |
+| **The k runs behind a split**: the split must be traceable to its runs | the 3 runs of a re-baseline |
+
+| Don't keep it | Why |
+|---|---|
+| Offline / `--fake` runs, smoke tests | They measure the wiring, not the model |
+| Runs that failed or were interrupted | Incomplete: they'd bias any comparison |
+| Exploratory runs of a change you didn't adopt | Nothing depends on them (note the finding, drop the run) |
+| Error-analysis runs | They already live, versioned, in their study (`error_analysis/<study>/runs/`) |
+
 ## Rules
 
 - **Never overwrite a baseline.** A run is an immutable snapshot. A new baseline goes in a new folder.

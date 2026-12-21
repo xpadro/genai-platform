@@ -26,10 +26,14 @@ of the eval: to measure a behaviour you have to trigger it.
    [`datasets/`](../tasks/commit_extraction/datasets/).
 3. **Run** — the runner sends each case to the SUT and **freezes** the raw answers in
    `tasks/<task>/runs/<run_id>/`. Generation and grading are separate steps.
-4. **Grade + report** — code checks the closed fields, an LLM judge the semantic one (`scope`); the
-   report gives accuracy per field and per case.
-5. **Keep what matters** — runs worth keeping become [baselines](../tasks/commit_extraction/baselines/README.md);
-   `split` labels each case **regression** (always right) or **capability** (still failing).
+4. **Grade + report** — the task's graders score each frozen answer (code for the closed fields, an
+   LLM judge for `scope`); the report, with accuracy per field and per case, goes to
+   `tasks/<task>/runs/<run_id>/report.json`.
+5. **Keep what matters** — runs are scratch (git-ignored). A run is copied to
+   [`tasks/<task>/baselines/`](../tasks/commit_extraction/baselines/README.md) only when a number or a
+   decision depends on it: a new reference point (re-baseline), the before/after of a change you adopt,
+   or the k runs behind a split. `split` labels each case **regression** (always right) or
+   **capability** (still failing) → `tasks/<task>/datasets/<golden>.splits.json`.
 
 Before building the golden set we read real model outputs and grouped the failures:
 [error analysis](../tasks/commit_extraction/error_analysis/README.md).
