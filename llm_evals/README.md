@@ -144,13 +144,14 @@ you analyze doesn't disappear when you re-generate.
 ## Tasks: what the harness gets from each one
 
 The harness is generic: it knows nothing about commits. Each task is a folder
-[`tasks/<task>/`](../tasks/commit_extraction/README.md) whose `task.py` gives it four things:
+[`tasks/<task>/`](../tasks/commit_extraction/README.md) whose `task.py` gives it these things:
 
 | The harness needs… | `task.py` provides… |
 |---|---|
 | which prompt to send | `RULES_PATH` → `spec/rules.md` (the SUT's system prompt; editing it changes the SUT) |
 | which answer shape to enforce | `OUTPUT_SCHEMA` (structured outputs) |
 | which fields to report | `FIELDS` |
+| how to build the message for the SUT | `prepare_input(case, upstream_traces)` (`upstream_traces` = a real upstream run in a system eval, `None` otherwise) |
 | how to grade one frozen answer | `grade_case(record, judge)` |
 
 Datasets live in `tasks/<task>/datasets/`, and each run is written to `tasks/<task>/runs/<run_id>/`.

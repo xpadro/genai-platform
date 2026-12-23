@@ -12,6 +12,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from typing import Callable
+
 from llm_client import LLMClient
 
 from .dataset import EvalCase
@@ -36,10 +38,16 @@ def run(
     *,
     rules_path: str | Path,
     output_schema: dict,
+    prepare_input: Callable[[EvalCase, dict | None], str],
+    upstream_traces: dict[str, dict] | None = None,
+    upstream_run: str | None = None,
 ) -> str:
     """Generate one answer per case and FREEZE them: <out>/runs/<run_id>/.
 
-    Generic: the task provides the rules (the system prompt) and the output schema.
+    Generic: the task provides the rules (the system prompt), the output schema and
+    prepare_input(case, upstream_traces), which builds the message sent to the SUT.
+    upstream_traces is None in an output eval and the traces of a real upstream run
+    (by case_id) in a system eval; the run's meta records which (upstream_run).
     """
     system = load_rules(rules_path)
 
@@ -53,15 +61,16 @@ def run(
         jsonl_path, "w", buffering=1, encoding="utf-8"
     ) as f:  # Decision 2: line-buffered
         for case in cases:
+            message = prepare_input(case, upstream_traces)
             result = client.complete(
                 system=system,
-                messages=[{"role": "user", "content": case.input}],
+                messages=[{"role": "user", "content": message}],
                 max_tokens=max_tokens,
                 output_schema=output_schema,
             )
             record = {
                 "case_id": case.id,
-                "input": case.input,
+                "input": message,  # exactly what the SUT received
                 "golden": case.golden,
                 "response": result.text,
                 "status": result.status,
@@ -90,6 +99,8 @@ def run(
         "rules_path": str(rules_path),
         "rules_sha256": dataset_sha256(rules_path),
         "output_schema": output_schema,
+        # Output eval (null) or system eval (the upstream run whose traces fed the inputs).
+        "upstream_run": upstream_run,
         "n_cases": len(cases),
     }
     meta_path.write_text(

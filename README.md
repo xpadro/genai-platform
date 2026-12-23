@@ -36,6 +36,7 @@ genai-platform/
 │       ├── runs/<run_id>/                  scratch output of each run (git-ignored)
 │       ├── baselines/                      runs worth keeping (versioned)
 │       └── error_analysis/                 how we found out what to measure
+│   └── changelog/                      stage 2 of the chain: release notes from stage-1 metadata
 ├── examples/real_run.py                a single real call to the client
 └── tests/                              unit + offline end-to-end tests (no API spend)
 ```
@@ -96,6 +97,7 @@ If `ANTHROPIC_BASE_URL` is not set in your environment, you can drop that prefix
 | [llm_client/README.md](llm_client/README.md) | Client contract (`status`), design trade-offs, known risks |
 | [llm_evals/README.md](llm_evals/README.md) | Terms (eval, harness, SUT), how an eval works, what "reproducible" means, CLI, baseline history |
 | [tasks/commit_extraction/README.md](tasks/commit_extraction/README.md) | The task and the map of its folder |
+| [tasks/changelog/README.md](tasks/changelog/README.md) | Stage 2 of the chain; output eval vs system eval |
 | [tasks/…/spec/README.md](tasks/commit_extraction/spec/README.md) | Why `rules.md` and `labeling.md` are separate |
 | [tasks/…/baselines/README.md](tasks/commit_extraction/baselines/README.md) | What a baseline is for and what each of its files serves |
 | [tasks/…/error_analysis/README.md](tasks/commit_extraction/error_analysis/README.md) | The error-analysis process and its studies |

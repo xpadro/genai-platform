@@ -16,7 +16,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class EvalCase:
     id: str
-    input: str
+    input: str | dict  # text (commit extraction) or structured (changelog: a release)
     golden: dict | None
 
 

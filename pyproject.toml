@@ -13,4 +13,4 @@ dependencies = ["anthropic>=0.113", "httpx"]
 dev = ["pytest>=8", "python-dotenv>=1.0"]
 
 [tool.setuptools]
-packages = ["llm_client", "llm_evals", "tasks", "tasks.commit_extraction", "tasks.commit_extraction.error_analysis"]
+packages = ["llm_client", "llm_evals", "tasks", "tasks.commit_extraction", "tasks.commit_extraction.error_analysis", "tasks.changelog"]

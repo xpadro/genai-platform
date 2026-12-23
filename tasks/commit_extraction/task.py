@@ -60,6 +60,11 @@ OUTPUT_SCHEMA = {
 
 FIELDS = ["type", "scope", "breaking_change", "issues"]
 
+
+def prepare_input(case, upstream_traces: dict | None = None) -> str:
+    """The SUT gets the commit message as is (this task has no upstream stage)."""
+    return case.input
+
 # --- Code-based graders (deterministic, 0 LLM calls) ---
 
 

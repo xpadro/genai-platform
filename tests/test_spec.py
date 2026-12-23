@@ -5,7 +5,7 @@ import re
 
 from llm_evals.dataset import EvalCase
 from llm_evals.runner import load_rules, run
-from tasks.commit_extraction.task import OUTPUT_SCHEMA, RULES_PATH, TYPES
+from tasks.commit_extraction.task import OUTPUT_SCHEMA, RULES_PATH, TYPES, prepare_input
 from llm_evals._offline import FakeSUT
 
 
@@ -25,7 +25,8 @@ def test_runner_sends_the_spec_as_system_prompt_and_records_it(tmp_path):
     rules.write_text("Custom rules for this test.", encoding="utf-8")
     case = EvalCase(id="c1", input="fix: x", golden=None)
 
-    run_id = run([case], FakeSUT(), tmp_path, rules_path=rules, output_schema=OUTPUT_SCHEMA)
+    run_id = run([case], FakeSUT(), tmp_path, rules_path=rules, output_schema=OUTPUT_SCHEMA,
+                 prepare_input=prepare_input)
 
     meta = json.loads((tmp_path / "runs" / run_id / "meta.json").read_text(encoding="utf-8"))
     assert meta["system"] == "Custom rules for this test."

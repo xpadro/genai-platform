@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import json
 from pathlib import Path
 from types import ModuleType
 
@@ -46,6 +47,19 @@ def task_dir(task: ModuleType) -> Path:
 
 def dataset_path(task: ModuleType, dataset: str) -> Path:
     return task_dir(task) / "datasets" / f"{dataset}.jsonl"
+
+
+def load_upstream_traces(task: ModuleType, run_id: str) -> dict[str, dict]:
+    """Traces of a run of the task's upstream stage (task.UPSTREAM_TASK), by case_id.
+    Looked up in the upstream task's runs/ and then baselines/."""
+    upstream_dir = task_dir(load_task(task.UPSTREAM_TASK))
+    found = [upstream_dir / "runs" / run_id / "traces.jsonl",
+             *upstream_dir.glob(f"baselines/**/{run_id}/traces.jsonl")]
+    path = next((p for p in found if p.is_file()), None)
+    if path is None:
+        raise FileNotFoundError(f"upstream run {run_id} not found under {upstream_dir}")
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return {r["case_id"]: r for r in records}
 
 
 def _load_dotenv() -> None:
@@ -78,6 +92,7 @@ def run_eval(
     out_path: str | Path | None = None,
     fake: bool = False,
     generate_only: bool = False,
+    upstream_run: str | None = None,
 ) -> dict | None:
     """Full pipeline, or only steps 1-2 with `generate_only` (frozen traces, no
     grading): for an error-analysis sample, where there is no golden to grade
@@ -91,9 +106,13 @@ def run_eval(
     sut, judge = _clients(fake)
 
     # 2. RUNNER — generate once and FREEZE the raw outputs to disk; return run_id.
+    # Output eval (no upstream run) or system eval (the upstream stage's real outputs).
+    upstream_traces = load_upstream_traces(task, upstream_run) if upstream_run else None
     run_id = run(
         cases, sut, out_path, dataset=str(cases_path),
         rules_path=task.RULES_PATH, output_schema=task.OUTPUT_SCHEMA,
+        prepare_input=task.prepare_input,
+        upstream_traces=upstream_traces, upstream_run=upstream_run,
     )
     print(f"run_id = {run_id}  (frozen to {run_dir(out_path, run_id) / 'traces.jsonl'})")
     if generate_only:
@@ -136,6 +155,8 @@ def main() -> None:
                        help="only generate and freeze the traces (no grading): for error-analysis samples")
     p_run.add_argument("--out", dest="out_path", type=Path,
                        help="base dir for runs/<run_id>/ (default: tasks/<task>/)")
+    p_run.add_argument("--upstream-run", help="system eval: run_id of the upstream stage whose "
+                       "outputs feed this task (omit for an output eval)")
 
     p_split = sub.add_parser("split", help="regression/capability from k graded runs of one dataset")
     p_split.add_argument("--task", required=True)
@@ -150,7 +171,8 @@ def main() -> None:
         split_main(dataset_path(task, args.dataset), args.runs, args.out_path or task_dir(task))
     elif args.command == "run":
         cases_path = args.set_path or dataset_path(task, args.dataset)
-        run_eval(task, cases_path, args.out_path, fake=args.fake, generate_only=args.generate_only)
+        run_eval(task, cases_path, args.out_path, fake=args.fake,
+                 generate_only=args.generate_only, upstream_run=args.upstream_run)
 
 
 if __name__ == "__main__":

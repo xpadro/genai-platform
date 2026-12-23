@@ -32,9 +32,12 @@ class FakeSUT:
     def complete(
         self, system, messages, max_tokens: int = 1024, output_schema=None
     ) -> LLMResult:
-        canned = json.dumps(
-            {"type": "feat", "scope": "auth", "breaking_change": False, "issues": []}
-        )
+        if output_schema and "areas" in output_schema.get("properties", {}):
+            canned = json.dumps({"areas": [], "breaking_changes": []})  # changelog task
+        else:
+            canned = json.dumps(
+                {"type": "feat", "scope": "auth", "breaking_change": False, "issues": []}
+            )
         return LLMResult(
             text=canned,
             model=self.model,
