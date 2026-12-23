@@ -1,17 +1,17 @@
 {
-  "dataset": "data/datasets/commit_extraction/golden_v2.jsonl",
-  "dataset_sha256": "7697274228edd34f952eba795887ea23837560dedeaf0a0ea8535de402cd07fa",
+  "dataset": "D:\\projectes\\ai-wrapper\\repos\\genai-platform\\tasks\\commit_extraction\\datasets\\golden_v2.jsonl",
+  "dataset_sha256": "dd3f7a3a5fcab65f008e1c0085cc4b6cf55b4385c3bfad6a73c21c37f5c328a8",
   "runs": [
-    "2026-12-12T19-19-14-086808",
-    "2026-12-12T19-16-44-974874",
-    "2026-12-12T19-20-34-316998"
+    "2026-12-23T13-55-30-942993",
+    "2026-12-23T13-56-26-293685",
+    "2026-12-23T13-57-24-982635"
   ],
   "k": 3,
-  "date": "2026-12-12",
+  "date": "2026-12-23",
   "rule": "regression = every field correct in all k runs; capability = the rest",
   "splits": {
     "Signal-Android-327ad16": "capability",
-    "Signal-Android-4f91532": "regression",
+    "Signal-Android-4f91532": "capability",
     "Signal-Android-5674305": "regression",
     "Signal-Android-5a2e1ed": "capability",
     "Signal-Android-80e4a18": "capability",
@@ -39,15 +39,15 @@
     "angular-f82d821": "regression",
     "constructed-01": "regression",
     "constructed-02": "regression",
-    "constructed-03": "regression",
+    "constructed-03": "capability",
     "constructed-04": "regression",
     "constructed-05": "regression",
     "constructed-06": "capability",
     "kafka-06f5d49": "capability",
     "kafka-39872ea": "capability",
     "kafka-623ec1a": "capability",
-    "kafka-a3ee9be": "capability",
-    "kafka-a5e9e49": "regression",
+    "kafka-a3ee9be": "regression",
+    "kafka-a5e9e49": "capability",
     "kafka-b865378": "capability",
     "kafka-c6b56ae": "regression"
   }

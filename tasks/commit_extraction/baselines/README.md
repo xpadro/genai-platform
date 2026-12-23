@@ -64,3 +64,4 @@ to compare against?*
 | `run-1-structured/` | v1 | Structured outputs: everything graded |
 | `run-2-scope-rule/` | v1 | `scope` rule + 2 golden cases fixed |
 | `run-3-golden-v2/` | v2 (first labels) | Re-baseline k=3 (3 runs). Found 2 labeling errors; kept as history |
+| `run-4-golden-v2-fixed/` | v2 (2 labels fixed) | **Current reference.** Re-baseline k=3 with the same SUT as run-3 and the explicit granularity criterion in the scope judge. Results and open points: [`llm_evals/README.md`](../../../llm_evals/README.md#golden-v2-labels-fixed-2026-12-23) |

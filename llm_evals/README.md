@@ -234,6 +234,46 @@ Split: 26 regression / 14 capability. Reading the 14 capability cases found **2 
 real model failures where the spec is clear (PR numbers counted as issues, class names used as
 scope). What each baseline file is for: [`baselines/README.md`](../tasks/commit_extraction/baselines/README.md).
 
+### Golden v2, labels fixed (2026-12-23)
+
+**Current reference**, k = 3 runs in
+[`baselines/run-4-golden-v2-fixed/`](../tasks/commit_extraction/baselines/run-4-golden-v2-fixed/).
+Same SUT as run-3 (prompt, schema, model, inputs). What changed is the measurement: 2 golden labels
+(`constructed-06` → `reports`, `angular-5b3ea8a` → `null`) and an explicit granularity criterion in
+the `scope` judge prompt.
+
+| Field | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| `type` | 95% | 92.5% | 92.5% |
+| `scope` (judge) | 75% | 75% | 72.5% |
+| `breaking_change` | 100% | 100% | 100% |
+| `issues` | 92.5% | 92.5% | 92.5% |
+
+40/40 graded in every run, no fallback. Split: 24 regression / 16 capability.
+
+**Two pre-run expectations were not met; the baseline was accepted anyway.** The two relabeled cases
+were expected to pass, but the model's answers moved between the two dates:
+
+| Case | Golden | Run-3 answers | Run-4 answers | Run-4 |
+|---|---|---|---|---|
+| `constructed-06` | `reports` | `reports` ×3 | `null` ×3 | fails 3/3 |
+| `angular-5b3ea8a` | `null` | `adev` ×3 | `null`, `null`, `adev` | passes 2/3 |
+
+The requests are the same and the judge isn't involved (a `null` on either side is decided by code).
+Whether it is sampling or a change on the serving side can't be told from this data. Re-running until
+both passed would have been picking the result.
+
+Moves in the split since run-3:
+
+- `kafka-a5e9e49` → capability: **same answer** (`HttpMetricsCollector`, golden `metrics`), but the
+  new judge criterion fails it 3/3. Open: is that what the criterion intends?
+- `constructed-03` (`issues`: drops `BILL-210` in 2 of 3) and `Signal-Android-4f91532` (`type`: `chore`
+  in 2 of 3) → capability: the model's answers varied.
+- `kafka-a3ee9be` → regression: 3/3 now, but 1/3 in run-3. A failure here may be noise.
+
+With k = 3, a case can look stable on one date and flip on another: check the traces before reading a
+single regression failure as an alarm.
+
 ### Week 2 limits
 
 Known limits of this baseline: 8 hand-written cases, 1 sample per case (no variance reported), judge not
