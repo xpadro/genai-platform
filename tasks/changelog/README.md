@@ -1,6 +1,6 @@
 # Task: changelog (stage 2 of the chain)
 
-[← genai-platform](../../README.md) · harness: [llm_evals](../../llm_evals/README.md) · upstream: [commit_extraction](../commit_extraction/README.md)
+[← genai-platform](../../README.md) · [pipeline](../README.md) · harness: [llm_evals](../../llm_evals/README.md) · upstream: [commit_extraction](../commit_extraction/README.md)
 
 **What the SUT does:** from the commits of one release and the metadata stage 1 extracted for each
 (`type`, `scope`, `breaking_change`, `issues`), write release notes as JSON: entries grouped by area,

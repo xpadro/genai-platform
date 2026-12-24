@@ -10,6 +10,13 @@ A list of commits from one release. For each commit you get:
 
 Trust `metadata` as given: don't re-derive the type, scope, breaking status or issues from the text.
 
+The input is one JSON object:
+
+```json
+{"project": "...", "commits": [{"case_id": "...", "commit_text": "...",
+  "metadata": {"type": "...", "scope": "... or null", "breaking_change": true, "issues": ["..."]}}]}
+```
+
 ## Which commits appear
 
 Include a commit if its `type` is `feat`, `fix`, `perf` or `revert`, **or** if `breaking_change` is

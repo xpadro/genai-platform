@@ -1,6 +1,6 @@
 # Task: commit extraction
 
-[← genai-platform](../../README.md) · harness: [llm_evals](../../llm_evals/README.md)
+[← genai-platform](../../README.md) · [pipeline](../README.md) · harness: [llm_evals](../../llm_evals/README.md)
 
 **What the SUT does:** given a PR or commit message, return `type`, `scope`, `breaking_change` and
 `issues` as JSON. Everything about this task lives in this folder.
