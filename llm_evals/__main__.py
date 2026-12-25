@@ -30,7 +30,7 @@ from llm_client import LLMClient
 
 from .dataset import load_cases
 from .report import build_report, print_report, write_report
-from .runner import load_generations, run, run_dir
+from .runner import load_traces, run, run_dir
 from .split import split_main
 
 JUDGE_MODEL = "claude-opus-4-8"  # decoupled; ideally different from/superior to the SUT
@@ -58,8 +58,8 @@ def load_upstream_traces(task: ModuleType, run_id: str) -> dict[str, dict]:
     path = next((p for p in found if p.is_file()), None)
     if path is None:
         raise FileNotFoundError(f"upstream run {run_id} not found under {upstream_dir}")
-    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    return {r["case_id"]: r for r in records}
+    traces = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return {t["case_id"]: t for t in traces}
 
 
 def _load_dotenv() -> None:
@@ -120,11 +120,11 @@ def run_eval(
 
     # 3. RELOAD — read the frozen run back. The runner->grader seam goes through
     #    DISK, which is what lets you re-grade without re-generating.
-    records = load_generations(run_id, out_path)
-    assert len(records) == len(cases), "N->N invariant broken on reload"
+    traces = load_traces(run_id, out_path)
+    assert len(traces) == len(cases), "N->N invariant broken on reload"
 
-    # 4. GRADERS — the task grades each record; a bad SUT is a GRADE, not a crash.
-    grades = [task.grade_case(rec, judge) for rec in records]
+    # 4. GRADERS — the task grades each trace; a bad SUT is a GRADE, not a crash.
+    grades = [task.grade_case(trace, judge) for trace in traces]
 
     # 5. REPORT — aggregate, persist (diffable), and print the headline.
     report = build_report(grades, task.FIELDS)

@@ -21,7 +21,7 @@ Every baseline is a copy of one `runs/<run_id>/` folder:
 | File | What it is | What it's for |
 |---|---|---|
 | `report.json` | Accuracy per field and the grade of every case | Compare with later runs ("type was 87.5%, now 92.5%") |
-| `traces.jsonl` | One line per case: input, raw model answer, status, cost, **and a copy of that day's label** | Re-grade with a new grader without re-generating (0 API calls). It grades against the **old labels**, so only the grader changes |
+| `traces.jsonl` | One trace per case: `message` (what the model received), raw `response`, status, cost, **and a copy of that day's label** | Re-grade with a new grader without re-generating (0 API calls). It grades against the **old labels**, so only the grader changes |
 | `meta.json` | The full SUT config: model, params, schema, **the full prompt text**, `dataset_sha256`, `rules_sha256` | Tell what changed between two runs; tell whether two runs are comparable (same `dataset_sha256` = same golden) without needing the old golden; even re-run the old SUT, since the prompt is stored in full |
 
 If you ever need the exact golden of an old run, its `dataset_sha256` lets you find it in git.

@@ -9,8 +9,8 @@ plus a section of breaking changes. Code renders the JSON to markdown; the rubri
 | Folder / file | What's in it |
 |---|---|
 | [`spec/`](spec/) | `rules.md` (the SUT's prompt) and `labeling.md` (how the golden is built) |
-| `task.py` | Output schema, rubric criteria graded by code, `prepare_input` (builds the input per mode) and `attribute` (which stage caused a failure) |
-| `build_golden.py` | Builds `datasets/golden_v1.jsonl`: releases composed on purpose from the commit-extraction golden; expected facts **derived**, never hand-labeled |
+| `task.py` | Output schema, rubric criteria graded by code, `prepare_input` (builds the message per mode) and `attribute` (which stage caused a failure) |
+| `build_golden.py` | Builds `datasets/golden_v1.jsonl`: releases composed on purpose from the commit-extraction golden; its golden (facts to check) **derived**, never hand-labeled |
 | `datasets/golden_v1.jsonl` | 9 releases (Angular, Kafka, Signal, constructed). Don't edit by hand: re-run `build_golden.py` |
 | `runs/` | One folder per run (git-ignored) |
 
@@ -24,7 +24,7 @@ The only difference is **where each commit's metadata comes from**:
 | Metadata | The golden (ideal stage-1 output) | A real stage-1 run (`--upstream-run <run_id>`) |
 | Analogy | Unit test (stage 1 is a perfect mock) | Integration test (with stage 1 frozen at one run) |
 
-The expected facts always come from the golden. So if stage 1 marks a breaking change as `false`,
+The golden never comes from a run. So if stage 1 marks a breaking change as `false`,
 the output eval stays green and the system eval fails: the blind spot of per-stage evals.
 
 ```bash

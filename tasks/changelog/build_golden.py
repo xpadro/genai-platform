@@ -1,7 +1,7 @@
 """Build the changelog golden set: releases composed ON PURPOSE from the commit-extraction golden.
 
-Nothing is hand-labeled here. Each release lists commits of golden v2 (same repo); the expected facts
-(which commits appear, their area, which are breaking, their issues) are DERIVED from the commit-
+Nothing is hand-labeled here. Each release lists commits of golden v2 (same repo); the golden
+(which commits appear, their area, which are breaking, their issues) is DERIVED from the commit-
 extraction labels and the inclusion rule of spec/rules.md. If a commit-extraction label changes,
 re-run this script: the two goldens can't disagree.
 

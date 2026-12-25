@@ -6,7 +6,7 @@ The harness is generic; everything specific to this task is here:
 - RULES_PATH     the SUT's system prompt (spec/rules.md)
 - OUTPUT_SCHEMA  the answer's shape, enforced by the API (structured outputs)
 - FIELDS         the fields graded and reported
-- grade_case()   how one frozen answer is graded
+- grade_case()   how one frozen response is graded
 
 The graders read the frozen RAW response, parse it, and emit a verdict per field.
 The json.loads lives here: if the raw doesn't parse, that's a GRADE (parse_error), not a crash.
@@ -132,29 +132,29 @@ def grade_scope(predicted: str | None, golden: str, judge_client: LLMClient) -> 
 # --- Orchestration: grade a full case ---
 
 
-def grade_case(record: dict, judge_client: LLMClient) -> dict:
+def grade_case(trace: dict, judge_client: LLMClient) -> dict:
     # Decision 1: distinct outcomes, without blowing up.
-    if record["status"] != "ok":
+    if trace["status"] != "ok":
         return {
-            "case_id": record["case_id"],
+            "case_id": trace["case_id"],
             "outcome": "sut_error",
-            "status": record["status"],
+            "status": trace["status"],
         }
     try:
-        response = json.loads(record["response"])
+        response = json.loads(trace["response"])
     except json.JSONDecodeError:
-        return {"case_id": record["case_id"], "outcome": "parse_error"}
+        return {"case_id": trace["case_id"], "outcome": "parse_error"}
 
-    golden = record["golden"]
+    golden = trace["golden"]
     if golden is None:
         # No labels = nothing to grade against. Fail loud: an unlabeled run (an
         # error-analysis sample) graded by mistake must not produce a plausible report.
         raise ValueError(
-            f"case {record['case_id']!r} has no golden: this run can't be graded "
+            f"case {trace['case_id']!r} has no golden: this run can't be graded "
             "(generate it with --generate-only and annotate it by hand)"
         )
     return {
-        "case_id": record["case_id"],
+        "case_id": trace["case_id"],
         "outcome": "graded",
         "fields": {
             "type": grade_type(response.get("type"), golden["type"]),

@@ -47,7 +47,7 @@ def run(
     Generic: the task provides the rules (the system prompt), the output schema and
     prepare_input(case, upstream_traces), which builds the message sent to the SUT.
     upstream_traces is None in an output eval and the traces of a real upstream run
-    (by case_id) in a system eval; the run's meta records which (upstream_run).
+    (by case_id) in a system eval; the run's meta traces which (upstream_run).
     """
     system = load_rules(rules_path)
 
@@ -68,9 +68,9 @@ def run(
                 max_tokens=max_tokens,
                 output_schema=output_schema,
             )
-            record = {
+            trace = {
                 "case_id": case.id,
-                "input": message,  # exactly what the SUT received
+                "message": message,  # exactly what the SUT received (not case.input)
                 "golden": case.golden,
                 "response": result.text,
                 "status": result.status,
@@ -81,7 +81,7 @@ def run(
                 "input_tokens": result.input_tokens,
                 "output_tokens": result.output_tokens,
             }
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            f.write(json.dumps(trace, ensure_ascii=False) + "\n")
 
     meta = {
         "run_id": run_id,
@@ -120,19 +120,19 @@ def dataset_sha256(path: str | Path) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def load_generations(run_id: str, out_dir: str | Path) -> list[dict]:
-    """Reload a frozen run from disk into records — the inverse of `run`.
+def load_traces(run_id: str, out_dir: str | Path) -> list[dict]:
+    """Reload a frozen run from disk into traces — the inverse of `run`.
 
     This is the seam between generation and grading, and it goes through DISK on
     purpose: the grader consumes what was frozen, so you can re-grade a run
     (iterate the rubric) without re-generating (0 API calls). It's the mirror of
-    dataset.load_cases: one line == one record, exactly as `run` wrote it.
+    dataset.load_cases: one line == one trace, exactly as `run` wrote it.
     """
     jsonl_path = run_dir(out_dir, run_id) / "traces.jsonl"
-    records = []
+    traces = []
 
     with open(jsonl_path, "r", encoding="utf-8") as f:
         for line in f:
-            records.append(json.loads(line))
+            traces.append(json.loads(line))
 
-    return records
+    return traces

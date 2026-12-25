@@ -11,7 +11,7 @@ the stage that caused it.
 
 ## Derived, not hand-labeled
 
-The expected facts of a release are **derived by code** from the commit-extraction golden labels
+The golden of a release (the facts to check) is **derived by code** from the commit-extraction golden labels
 and `rules.md`, never written by hand:
 
 - which commits must appear (`feat`, `fix`, `perf`, `revert`, or breaking);

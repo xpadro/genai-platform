@@ -29,13 +29,13 @@ Stage 1 — commit_extraction/datasets/golden_v2.jsonl   (1 line = 1 commit)
 Stage 2 — changelog/datasets/golden_v1.jsonl           (1 line = 1 release)
   input:  {project, commits: [{case_id, commit_text, metadata}]}
                                           └─ stage 1's golden for that commit, copied by build_golden.py
-  golden: {included, areas, breaking, issues}          ← stage 2's right answer (expected facts)
+  golden: {included, areas, breaking, issues}          ← stage 2's right answer (facts to check)
 ```
 
 Naming rule, to avoid mixing them up:
 
 - **`case.golden` is always the golden of the task being run.** With `--task changelog` it's the
-  expected facts of the changelog. Only `grade_case` reads it; the stage never sees it (it would be
+  facts to check of the changelog. Only `grade_case` reads it; the stage never sees it (it would be
   the answer to its own exam).
 - **Stage 1's golden, inside the changelog dataset, is no longer called golden**: it's the
   `metadata` of each commit, part of the **input**.
@@ -57,24 +57,35 @@ data enters and leaves a stage, so the examples below follow them:
 
 ```text
 prepare_input(case, upstream_traces) -> message (str)    ← builds what the model receives
-grade_case(record, judge_client)     -> grade (dict)     ← compares the model's answer with the golden
+grade_case(trace, judge_client)      -> grade (dict)     ← compares the response with the golden
 ```
 
 - `case` is an `EvalCase(id, input, golden)`: one line of the stage's dataset (`llm_evals/dataset.py`).
 - `upstream_traces` is `None` (output eval, and always in stage 1) or, in a system eval, the traces
   of a real run of the previous stage, **keyed by that stage's `case_id`** (one per commit).
-- `record` is one line of this run's `traces.jsonl`, read back from disk (see the trace below).
+- `trace` is one line of this run's `traces.jsonl`, read back from disk (fields below).
 - `judge_client` is the LLM client of the judge. Only criteria that need a judge use it (today, just
   `scope` in stage 1).
 
 The runner writes one trace per case between the two functions:
 
 ```text
-{case_id, input, golden, response, status, stop_reason, model, used_fallback, cost_usd, input_tokens, output_tokens}
-          │      │       └─ the model's answer, as a string (JSON inside)
-          │      └─ case.golden, copied for grading (the model never saw it)
-          └─ the message prepare_input returned, exactly as sent (a string), NOT case.input
+{case_id, message, golden, response, status, stop_reason, model, used_fallback, cost_usd, input_tokens, output_tokens}
+          │        │       └─ what the model answered, as a string (JSON inside)
+          │        └─ case.golden, copied for grading (the model never saw it)
+          └─ what prepare_input returned, exactly as sent (a string). NOT case.input
 ```
+
+**One name per thing** (code, traces and docs use exactly these):
+
+| Name | What it is |
+|---|---|
+| `case` | One line of the stage's dataset: `case.input` + `case.golden` |
+| `message` | What `prepare_input` returns: the string the model really received (`trace["message"]`). In a system eval it differs from `case.input` |
+| `response` | What the model answered, as a string (`trace["response"]`) |
+| `golden` | The right answer **for the stage being run** (`case.golden` = `trace["golden"]`). In stage 2 it's a list of facts to check, not a reference text |
+| `trace` | One line of `traces.jsonl`: everything about one case in one run |
+| `metadata` | Inside a stage-2 case: the stage-1 fields of one commit (stage 1's golden in `case.input`; stage 1's `response` in a system eval `message`) |
 
 ## Stage 1 — commit_extraction
 
@@ -96,7 +107,7 @@ BREAKING CHANGE: `min` and `max` validation rules no longer support string value
 PR Close #68001
 ```
 
-**Model output** (JSON, shape enforced by the API via `OUTPUT_SCHEMA`):
+**Model response** (JSON, shape enforced by the API via `OUTPUT_SCHEMA`):
 
 ```json
 {"type": "refactor", "scope": "forms", "breaking_change": true, "issues": []}
@@ -105,7 +116,7 @@ PR Close #68001
 **Trace** (`commit_extraction/runs/<run_id>/traces.jsonl`, one line per commit). Real one from run-4:
 
 ```json
-{"case_id": "angular-592a12d", "input": "refactor(forms): remove string support ...",
+{"case_id": "angular-592a12d", "message": "refactor(forms): remove string support ...",
  "golden": {"type": "refactor", "scope": "forms", "breaking_change": true, "issues": []},
  "response": "{\"type\":\"refactor\",\"scope\":\"forms\",\"breaking_change\":true,\"issues\":[]}",
  "status": "ok", "stop_reason": "end_turn", "model": "claude-sonnet-4-6", "used_fallback": false,
@@ -114,7 +125,7 @@ PR Close #68001
 
 This is also what a stage-2 system eval receives as one entry of `upstream_traces`.
 
-**`grade_case(record, judge_client)`** returns one of three outcomes. A bad answer from the model
+**`grade_case(trace, judge_client)`** returns one of three outcomes. A bad response from the model
 gives a grade, never an exception:
 
 ```text
@@ -124,7 +135,7 @@ gives a grade, never an exception:
 {"case_id": ..., "outcome": "parse_error"}                                            ← response isn't JSON
 ```
 
-A record with `golden: null` (an unlabeled error-analysis sample) raises `ValueError`, so it can't
+A trace with `golden: null` (an unlabeled error-analysis sample) raises `ValueError`, so it can't
 produce a plausible-looking report.
 
 ## Stage 2 — changelog
@@ -142,7 +153,7 @@ case = EvalCase(id="angular-r1",
                          {"case_id": "angular-7932b39", ...  "metadata": {"type": "test", ...}},
                          {"case_id": "angular-1348dd1", ...  "metadata": {"type": "fix", "scope": "router", ...}},
                          {"case_id": "angular-5b3ea8a", ...  "metadata": {"type": "docs", "scope": None, ...}}]},
-                golden={...expected facts, below...})
+                golden={...facts to check, below...})
                                        └─ metadata here = stage 1's GOLDEN for each commit (build_golden.py)
 
 upstream_traces = None                                            output eval
@@ -158,7 +169,7 @@ upstream_traces = None                                            output eval
 | **System eval** (is the chain right?) | stage-1 traces by `case_id` | `json.loads(upstream_traces[case_id]["response"])`: what stage 1 really answered |
 
 In a system eval, a commit whose stage-1 trace isn't usable (`status != "ok"` or a response that
-doesn't parse) is left out of the message. It stays in the expected facts, so the `inclusion`
+doesn't parse) is left out of the message. It stays in the golden, so the `inclusion`
 criterion fails. Stage 2 never sees the trace's `golden` field, nor `case.golden`.
 
 **Message sent to the model** (what `prepare_input` returns: `case.input` serialized to a JSON
@@ -176,7 +187,7 @@ string, with the metadata of the mode in use):
    ...3 more]}
 ```
 
-**Model output** (JSON, shape enforced by the API; code renders it to markdown). Only `feat`, `fix`,
+**Model response** (JSON, shape enforced by the API; code renders it to markdown). Only `feat`, `fix`,
 `perf`, `revert` and breaking commits appear, so the `test` and `docs` commits are left out:
 
 ```json
@@ -188,11 +199,11 @@ string, with the metadata of the mode in use):
 ```
 
 **Trace** (`changelog/runs/<run_id>/traces.jsonl`, one line per release): same fields as in stage 1.
-`input` is the JSON **string** above, so in a system eval it shows the metadata stage 1 really
+`message` is the JSON **string** above, so in a system eval it shows the metadata stage 1 really
 produced. `golden` is `case.golden`, and the run's `meta.json` records `upstream_run` (`null` in an
 output eval).
 
-**`grade_case(record, judge_client)`** compares `response` with the expected facts (`record["golden"]`,
+**`grade_case(trace, judge_client)`** compares `response` with the golden (`trace["golden"]`,
 derived from stage 1's golden, never from a run):
 
 ```json
@@ -207,16 +218,16 @@ stage 1):
 
 ```text
 {"case_id": "angular-r1", "outcome": "graded",
- "fields": {"inclusion": true,    ← every expected commit exactly once, nothing extra
-            "areas": true,        ← each listed commit in its expected area (scope as is, or "other")
+ "fields": {"inclusion": true,    ← every golden commit exactly once, nothing extra
+            "areas": true,        ← each listed commit in its golden area (scope as is, or "other")
             "breaking": true,     ← exactly the breaking ones
             "issues": true,       ← each entry cites exactly its commit's issues
             "length": true}}      ← entries ≤ 25 words, impacts ≤ 40
 ```
 
-Because the expected facts always come from the golden, a stage-1 error (say `breaking_change: false`
+Because the golden never comes from a run, a stage-1 error (say `breaking_change: false`
 for `angular-592a12d`) leaves the output eval green and makes the system eval fail (`breaking`): the
-blind spot of per-stage evals. Pending (Phase 6): `attribute(record, upstream_traces)` will say, for
+blind spot of per-stage evals. Pending (Phase 6): `attribute(trace, upstream_traces)` will say, for
 each failed fact, whether stage 1 or stage 2 caused it. The harness doesn't call it yet.
 
 ## How the harness runs any stage
@@ -238,11 +249,11 @@ llm_evals/runner.py
   4. for case in cases:
        message = prepare_input(case, upstream_traces)    ← reads case.input, never case.golden
        response = model(rules.md as system prompt, message, OUTPUT_SCHEMA)
-       write one trace {case_id, input: message, golden: case.golden, response, ...}
+       write one trace {case_id, message, golden: case.golden, response, ...}
          to runs/<run_id>/traces.jsonl, plus meta.json (model, rules_sha256, dataset_sha256, upstream_run…)
 llm_evals/__main__.py
-  5. records = load_generations(run_id)                  ← read the traces back FROM DISK
-  6. grades = [task.grade_case(record, judge) for record in records]
+  5. traces = load_traces(run_id)                       ← read the traces back FROM DISK
+  6. grades = [task.grade_case(trace, judge) for trace in traces]
   7. report = build_report(grades, task.FIELDS)          → runs/<run_id>/report.json + printed table
 ```
 
@@ -270,7 +281,7 @@ The JSONL lines are long. Look at one case and only the fields you need, with `j
 grep 592a12d tasks/commit_extraction/datasets/golden_v2.jsonl | jq -r .input
 grep 592a12d tasks/commit_extraction/datasets/golden_v2.jsonl | jq -c .golden
 
-# stage 1: what a real run answered (response is a string → fromjson)
+# stage 1: what a real run answered (the response is a string → fromjson)
 grep -h 592a12d tasks/commit_extraction/baselines/run-4-golden-v2-fixed/*/traces.jsonl \
   | jq -c '{case_id, status, response: (.response | fromjson)}'
 

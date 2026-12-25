@@ -91,7 +91,7 @@ def test_offline_pipeline_reports_exact_accuracy_and_freezes_one_line_per_case(t
     assert summary["field_accuracy"] == pytest.approx(EXPECTED_FIELD_ACCURACY)
 
     # ASSERT 2 — disk: exactly one frozen run, with N lines (N->N invariant),
-    # one record per case id, in order.
+    # one trace per case id, in order.
     jsonls = list((out_dir / "runs").glob("*/traces.jsonl"))
     assert len(jsonls) == 1
     lines = jsonls[0].read_text(encoding="utf-8").splitlines()

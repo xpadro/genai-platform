@@ -31,8 +31,8 @@ def test_expected_facts_follow_the_inclusion_and_area_rules():
     assert facts["issues"] == {"c1": ["#1"], "c2": [], "c4": []}
 
 
-def _record(answer: dict) -> dict:
-    return {"case_id": "r1", "status": "ok", "response": json.dumps(answer), "golden": CASE.golden}
+def _trace(response: dict) -> dict:
+    return {"case_id": "r1", "status": "ok", "response": json.dumps(response), "golden": CASE.golden}
 
 
 GOOD = {
@@ -46,30 +46,30 @@ GOOD = {
 
 
 def test_a_correct_changelog_passes_every_criterion():
-    assert task.grade_case(_record(GOOD), judge_client=None)["fields"] == dict.fromkeys(task.FIELDS, True)
+    assert task.grade_case(_trace(GOOD), judge_client=None)["fields"] == dict.fromkeys(task.FIELDS, True)
 
 
 def test_a_missing_breaking_change_fails_breaking_only():
-    answer = {**GOOD, "breaking_changes": []}
+    response = {**GOOD, "breaking_changes": []}
 
-    fields = task.grade_case(_record(answer), judge_client=None)["fields"]
+    fields = task.grade_case(_trace(response), judge_client=None)["fields"]
 
     assert fields["breaking"] is False
     assert fields["inclusion"] and fields["areas"] and fields["issues"]
 
 
 def test_an_excluded_commit_listed_fails_inclusion():
-    answer = json.loads(json.dumps(GOOD))
-    answer["areas"][0]["entries"].append({"case_id": "c3", "text": "More tests.", "issues": []})
+    response = json.loads(json.dumps(GOOD))
+    response["areas"][0]["entries"].append({"case_id": "c3", "text": "More tests.", "issues": []})
 
-    assert task.grade_case(_record(answer), judge_client=None)["fields"]["inclusion"] is False
+    assert task.grade_case(_trace(response), judge_client=None)["fields"]["inclusion"] is False
 
 
 def test_a_long_entry_fails_length():
-    answer = json.loads(json.dumps(GOOD))
-    answer["areas"][0]["entries"][0]["text"] = "word " * 26
+    response = json.loads(json.dumps(GOOD))
+    response["areas"][0]["entries"][0]["text"] = "word " * 26
 
-    assert task.grade_case(_record(answer), judge_client=None)["fields"]["length"] is False
+    assert task.grade_case(_trace(response), judge_client=None)["fields"]["length"] is False
 
 
 # --- prepare_input: user's code. These pin the behaviour. ---

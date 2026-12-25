@@ -112,7 +112,7 @@ you analyze doesn't disappear when you re-generate.
 ## How the pieces relate
 
 - **`case_id` is the key that ties everything together.** It's born in the golden set (`id`), travels to the
-  generation record (`case_id`), and is how the grader joins output ↔ golden and the report joins grade ↔ case.
+  trace (`case_id`), and is how the grader joins response ↔ golden and the report joins grade ↔ case.
   Without it there's no join and no re-grading.
 - **The `golden` is *copied* into `traces.jsonl`** (not referenced). This makes the traces file
   **self-contained**: the grader scores without reopening the dataset, and the run is snapshotted exactly as the
@@ -152,7 +152,7 @@ The harness is generic: it knows nothing about commits. Each task is a folder
 | which answer shape to enforce | `OUTPUT_SCHEMA` (structured outputs) |
 | which fields to report | `FIELDS` |
 | how to build the message for the SUT | `prepare_input(case, upstream_traces)` (`upstream_traces` = a real upstream run in a system eval, `None` otherwise) |
-| how to grade one frozen answer | `grade_case(record, judge)` |
+| how to grade one frozen response | `grade_case(trace, judge)` |
 
 Datasets live in `tasks/<task>/datasets/`, and each run is written to `tasks/<task>/runs/<run_id>/`.
 The report records who graded it: the judge model and the hash of `task.py` (graders + judge prompt).

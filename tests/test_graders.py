@@ -38,14 +38,14 @@ class FakeJudge:
         return LLMResult(text=text, model="fake-judge", status=self._status)
 
 
-# --- Helper: builds a record like the one the runner writes ---
+# --- Helper: builds a trace like the one the runner writes ---
 
 
-def make_record(response: str, golden: dict, status: str = "ok") -> dict:
-    """A record from <run_id>.jsonl. `response` is the SUT's RAW text."""
+def make_trace(response: str, golden: dict, status: str = "ok") -> dict:
+    """A trace from <run_id>.jsonl. `response` is the SUT's RAW text."""
     return {
         "case_id": "test-case",
-        "input": "irrelevant to the grader",
+        "message": "irrelevant to the grader",
         "golden": golden,
         "response": response,
         "status": status,
@@ -84,8 +84,8 @@ def test_grade_type_none_is_false():
 
 def test_grade_case_all_correct():
     response = json.dumps(GOLDEN)  # the SUT got everything right, valid JSON
-    record = make_record(response, GOLDEN)
-    result = grade_case(record, FakeJudge(verdict="correct"))
+    trace = make_trace(response, GOLDEN)
+    result = grade_case(trace, FakeJudge(verdict="correct"))
 
     assert result["outcome"] == "graded"
     assert result["fields"]["type"] is True
@@ -96,15 +96,15 @@ def test_grade_case_all_correct():
 
 def test_grade_case_malformed_json():
     response = "this is not json {"  # the SUT returned garbage
-    record = make_record(response, GOLDEN)
-    result = grade_case(record, FakeJudge())
+    trace = make_trace(response, GOLDEN)
+    result = grade_case(trace, FakeJudge())
 
     assert result["outcome"] == "parse_error"
 
 
 def test_grade_case_sut_down():
-    record = make_record(response="", golden=GOLDEN, status="unavailable")
-    result = grade_case(record, FakeJudge())
+    trace = make_trace(response="", golden=GOLDEN, status="unavailable")
+    result = grade_case(trace, FakeJudge())
 
     assert result["outcome"] == "sut_error"
 
@@ -118,8 +118,8 @@ def test_grade_case_scope_synonym_demonstrates_LB2():
         "breaking_change": False,
         "issues": ["PROJ-101"],
     }
-    record = make_record(json.dumps(pred), GOLDEN)
-    result = grade_case(record, FakeJudge(verdict="correct"))
+    trace = make_trace(json.dumps(pred), GOLDEN)
+    result = grade_case(trace, FakeJudge(verdict="correct"))
 
     assert result["fields"]["scope"] is True
     assert result["fields"]["type"] is True
@@ -127,21 +127,21 @@ def test_grade_case_scope_synonym_demonstrates_LB2():
 def test_grade_case_scope_judge_rejects():
     # golden "auth", pred "billing": the judge (mocked) says incorrect → scope False
     pred = {"type": "feat", "scope": "billing", "breaking_change": False, "issues": ["PROJ-101"]}
-    record = make_record(json.dumps(pred), GOLDEN)
-    result = grade_case(record, FakeJudge(verdict="incorrect"))
+    trace = make_trace(json.dumps(pred), GOLDEN)
+    result = grade_case(trace, FakeJudge(verdict="incorrect"))
 
     assert result["fields"]["scope"] is False
 
 def test_grade_scope_judge_down_raises():
     pred = {"type": "feat", "scope": "authentication", "breaking_change": False, "issues": ["PROJ-101"]}
-    record = make_record(json.dumps(pred), GOLDEN)
+    trace = make_trace(json.dumps(pred), GOLDEN)
     with pytest.raises(RuntimeError):
-        grade_case(record, FakeJudge(status="unavailable"))
+        grade_case(trace, FakeJudge(status="unavailable"))
 
 
 def test_grade_scope_truncated_judge_raises_instead_of_grading_incorrect():
     """A judge reply cut at max_tokens has no VERDICT line: broken instrument, not data."""
     pred = {"type": "feat", "scope": "authentication", "breaking_change": False, "issues": ["PROJ-101"]}
-    record = make_record(json.dumps(pred), GOLDEN)
+    trace = make_trace(json.dumps(pred), GOLDEN)
     with pytest.raises(RuntimeError, match="status=truncated"):
-        grade_case(record, FakeJudge(status="truncated"))
+        grade_case(trace, FakeJudge(status="truncated"))
