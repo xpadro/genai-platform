@@ -72,14 +72,12 @@ def test_a_long_entry_fails_length():
     assert task.grade_case(_record(answer), judge_client=None)["fields"]["length"] is False
 
 
-# --- prepare_input: YOUR CODE. These pin the behaviour; xfail until it's written (strict: they
-#     turn red the moment it works, as a reminder to drop the marker). ---
+# --- prepare_input: user's code. These pin the behaviour. ---
 
 def _sent(message: str) -> dict:
     return {c["case_id"]: c for c in json.loads(message)["commits"]}
 
 
-@pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="prepare_input: user's piece")
 def test_output_eval_sends_the_golden_metadata():
     sent = _sent(task.prepare_input(CASE, None))
 
@@ -87,7 +85,6 @@ def test_output_eval_sends_the_golden_metadata():
     assert sent["c2"]["metadata"]["breaking_change"] is True
 
 
-@pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="prepare_input: user's piece")
 def test_system_eval_sends_stage1_metadata_and_drops_failed_commits():
     stage1 = {
         "c1": {"status": "ok", "response": json.dumps(COMMITS[0]["metadata"]), "golden": COMMITS[0]["metadata"]},

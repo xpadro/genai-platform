@@ -74,21 +74,41 @@ FIELDS = ["inclusion", "areas", "breaking", "issues", "length"]
 
 
 def prepare_input(case, upstream_traces: dict | None = None) -> str:
-    """Build the message stage 2 receives: the release's commits as JSON.
-
-    Each commit: {"case_id", "commit_text", "metadata"}.
+    """Build the message stage 2 receives: a JSON string in the input format of spec/rules.md
+    ({"project", "commits": [{"case_id", "commit_text", "metadata"}]}; examples in tasks/README.md).
+    
     - Output eval (upstream_traces is None): metadata = the golden metadata already in the case
       (case.input["commits"][i]["metadata"]).
+    
     - System eval: metadata = what stage 1 answered for that commit, i.e. json.loads of
       upstream_traces[case_id]["response"]. A commit whose stage-1 trace isn't usable (status != "ok"
       or a response that doesn't parse) does NOT reach stage 2: leave it out of the message.
       It stays in the expected facts (case.golden), so the inclusion criterion fails and the
       attribution points to stage 1.
+    
     Stage 2 must never see the trace's "golden" field (it would hide stage-1 errors).
-
-    YOUR CODE (see tests/test_changelog.py).
     """
-    raise NotImplementedError
+    if upstream_traces is None:
+        return json.dumps({"project": case.input["project"], "commits": case.input["commits"]})
+
+    commits = []
+    for commit in case.input["commits"]:
+        case_id = commit["case_id"]
+
+        if case_id not in upstream_traces:
+            continue
+
+        trace = upstream_traces[case_id]
+        if trace["status"] != "ok":
+            continue
+        
+        try:
+            metadata = json.loads(trace["response"])
+        except json.JSONDecodeError:
+            continue
+        commit["metadata"] = metadata
+        commits.append(commit)
+    return json.dumps({"project": case.input["project"], "commits": commits})
 
 
 def attribute(record: dict, upstream_traces: dict | None) -> dict:
