@@ -15,6 +15,41 @@ Tasks can be chained: the output of one stage is the input of the next. Today th
 | 1 | [`commit_extraction`](commit_extraction/README.md) | One commit message (text) | `{type, scope, breaking_change, issues}` | [rules.md](commit_extraction/spec/rules.md) | `golden_v2.jsonl` (40 commits) |
 | 2 | [`changelog`](changelog/README.md) | One release: its commits, each with its text and stage-1 metadata | Release notes: entries by area + breaking changes | [rules.md](changelog/spec/rules.md) | `golden_v1.jsonl` (9 releases), **derived** from stage 1's golden |
 
+## Datasets: one per stage, and two "goldens"
+
+Each stage has **its own dataset** (`tasks/<task>/datasets/*.jsonl`). One line = one case, and every
+case has the same two parts: an `input` (what the stage receives) and a `golden` (the right answer
+**for that stage**).
+
+```text
+Stage 1 — commit_extraction/datasets/golden_v2.jsonl   (1 line = 1 commit)
+  input:  the commit text
+  golden: {type, scope, breaking_change, issues}       ← stage 1's right answer
+
+Stage 2 — changelog/datasets/golden_v1.jsonl           (1 line = 1 release)
+  input:  {project, commits: [{case_id, commit_text, metadata}]}
+                                          └─ stage 1's golden for that commit, copied by build_golden.py
+  golden: {included, areas, breaking, issues}          ← stage 2's right answer (expected facts)
+```
+
+Naming rule, to avoid mixing them up:
+
+- **`case.golden` is always the golden of the task being run.** With `--task changelog` it's the
+  expected facts of the changelog. Only `grade_case` reads it; the stage never sees it (it would be
+  the answer to its own exam).
+- **Stage 1's golden, inside the changelog dataset, is no longer called golden**: it's the
+  `metadata` of each commit, part of the **input**.
+
+Why stage 2 may receive stage 1's golden (output eval) but must not in a system eval:
+
+- **Output eval** tests stage 2 **alone**: "if stage 1 were perfect, would stage 2 do its job?". To
+  simulate a perfect stage 1 we hand it what a perfect stage 1 would answer, i.e. stage 1's golden.
+  On purpose: it's a test bench.
+- **System eval** reproduces **production**, where there is no golden: stage 2 only gets what stage
+  1 really produced. If stage 1's golden slipped in, stage 2 (a writer, not a checker: it can't
+  "notice" anything is wrong) would write a correct changelog, the eval would go green, and the
+  real chain could still be broken.
+
 ## Stage 1 — commit_extraction
 
 **Input** (one case = one commit; sent as is):
@@ -85,8 +120,54 @@ leaves the output eval green and makes the system eval fail: the blind spot of p
 
 ## How the harness runs any stage
 
-The harness ([`llm_evals`](../llm_evals/README.md)) is the same for every stage. For each case it
-calls `task.prepare_input(case, upstream_traces)` to build the message, sends it with the stage's
-`rules.md` as the system prompt and its `OUTPUT_SCHEMA`, freezes the answer in `runs/<run_id>/`, and
-grades it with `task.grade_case`. A stage that has an upstream declares it (`UPSTREAM_TASK`), so
-`--upstream-run` knows where to find those traces.
+The harness ([`llm_evals`](../llm_evals/README.md)) is the same for every stage: it knows nothing
+about commits or changelogs. Each task plugs in its own functions. What happens when you run
+`python -m llm_evals run --task changelog --dataset golden_v1 [--upstream-run <run_id>]`:
+
+```text
+llm_evals/__main__.py
+  1. cases = load_cases("tasks/changelog/datasets/golden_v1.jsonl")
+       → list[EvalCase(id, input, golden)]; one per line (lines starting with # are skipped;
+         tags/provenance/review are dropped)
+  2. upstream_traces = traces of <run_id> by case_id     if --upstream-run   (system eval)
+                     = None                              otherwise           (output eval)
+  3. run(cases, ..., prepare_input=task.prepare_input, upstream_traces=...)
+                                   └─ the function itself (no parentheses): the runner calls it
+llm_evals/runner.py
+  4. for case in cases:
+       message = prepare_input(case, upstream_traces)    ← reads case.input, never case.golden
+       response = model(rules.md as system prompt, message, OUTPUT_SCHEMA)
+       freeze {case_id, input, golden, response, ...} in runs/<run_id>/traces.jsonl
+  5. grade_case(trace)                                   ← compares response with case.golden
+```
+
+The dataset is **the same file in both modes**; only `--upstream-run` changes:
+
+| Mode | Command (from `genai-platform/`) | `upstream_traces` | `prepare_input` sends |
+|---|---|---|---|
+| Output eval | `python -m llm_evals run --task changelog --dataset golden_v1` | `None` | `case.input` as is (metadata = stage 1's golden) |
+| System eval | `... --upstream-run 2026-12-23T13-55-30-942993` | stage-1 traces of that run | `case.input` with each `metadata` **replaced** by `json.loads(trace["response"])` |
+
+Add `--fake` to try it offline (no API spend). A stage with an upstream declares it
+(`UPSTREAM_TASK = "commit_extraction"`), so `--upstream-run` looks for that run in
+`commit_extraction/runs/` and `commit_extraction/baselines/`. In stage 1, `upstream_traces` is
+always `None` and `prepare_input` returns the commit text as is.
+
+## Inspecting the data without scrolling
+
+The JSONL lines are long. Look at one case and only the fields you need, with `jq`
+(changelog datasets start with a `#` comment line, hence the `grep`):
+
+```bash
+# stage 1: input and golden of one commit
+grep 592a12d tasks/commit_extraction/datasets/golden_v2.jsonl | jq -r .input
+grep 592a12d tasks/commit_extraction/datasets/golden_v2.jsonl | jq -c .golden
+
+# stage 1: what a real run answered (response is a string → fromjson)
+grep -h 592a12d tasks/commit_extraction/baselines/run-4-golden-v2-fixed/*/traces.jsonl \
+  | jq -c '{case_id, status, response: (.response | fromjson)}'
+
+# stage 2: where each golden lives in a release case
+grep angular-r1 tasks/changelog/datasets/golden_v1.jsonl \
+  | jq -c '{input_keys: (.input|keys), commit_keys: (.input.commits[0]|keys), golden_keys: (.golden|keys)}'
+```
