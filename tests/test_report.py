@@ -12,7 +12,7 @@ import pytest
 from llm_evals.report import build_report
 from tasks.commit_extraction.task import FIELDS
 
-# --- Helpers: build grade dicts exactly as grade_case emits them ---
+# --- Helpers: build grade dicts exactly as llm_evals.grader emits them ---
 
 
 def graded(

@@ -1,15 +1,15 @@
-"""Build the changelog golden set: releases composed ON PURPOSE from the commit-extraction golden.
+"""Build datasets/releases.jsonl: the changelog releases, composed ON PURPOSE, and their golden.
 
 Nothing is hand-labeled here. Each release lists commits of golden v2 (same repo); the golden
 (which commits appear, their area, which are breaking, their issues) is DERIVED from the commit-
 extraction labels and the inclusion rule of spec/rules.md. If a commit-extraction label changes,
 re-run this script: the two goldens can't disagree.
 
-Each case also carries every commit's text and its golden metadata: that's the output-eval input
-(the ideal stage-1 output). In a system eval, prepare_input swaps that metadata for a real stage-1 run.
+A release here is only WHICH commits it has (their case_ids) + its golden: no commit text and no
+metadata. build_inputs.py adds those to make the file the harness runs (output or system eval).
 
 Usage (from the repo root):
-    python -m tasks.changelog.build_golden            # -> tasks/changelog/datasets/golden_v1.jsonl
+    python -m tasks.changelog.build_golden            # -> tasks/changelog/datasets/releases.jsonl
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent.parent / "commit_extraction" / "datasets" / "golden_v2.jsonl"
-OUT = Path(__file__).resolve().parent / "datasets" / "golden_v1.jsonl"
+OUT = Path(__file__).resolve().parent / "datasets" / "releases.jsonl"
 
 USER_FACING_TYPES = {"feat", "fix", "perf", "revert"}
 NO_AREA = "other"
@@ -70,25 +70,26 @@ def build(source: Path = SOURCE) -> list[dict]:
     for line in source.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
             row = json.loads(line)
-            golden[row["id"]] = row
-    cases = []
+            golden[row["id"]] = row["golden"]
+    releases = []
     for release_id, project, purpose, ids in RELEASES:
-        commits = [{"case_id": i, "commit_text": golden[i]["input"], "metadata": golden[i]["golden"]} for i in ids]
-        cases.append({
+        commits = [{"case_id": i, "metadata": golden[i]} for i in ids]
+        releases.append({
             "id": release_id,
-            "input": {"project": project, "commits": commits},
+            "project": project,
+            "commits": ids,
             "golden": expected_facts(commits),
             "purpose": purpose,
         })
-    return cases
+    return releases
 
 
 def main() -> None:
-    cases = build()
-    header = ("# Changelog golden v1 — derived by tasks/changelog/build_golden.py from "
+    releases = build()
+    header = ("# Changelog releases — built by tasks/changelog/build_golden.py from "
               "commit_extraction/datasets/golden_v2.jsonl. Don't edit by hand: re-run the script.\n")
-    OUT.write_text(header + "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in cases), encoding="utf-8")
-    print(f"{len(cases)} releases -> {OUT}")
+    OUT.write_text(header + "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in releases), encoding="utf-8")
+    print(f"{len(releases)} releases -> {OUT}")
 
 
 if __name__ == "__main__":

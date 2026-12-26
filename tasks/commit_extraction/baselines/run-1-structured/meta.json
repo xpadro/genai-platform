@@ -1,4 +1,6 @@
 {
+  "task": "commit_extraction",
+  "fake": false,
   "run_id": "2026-11-18T21-24-27-122797",
   "date": "2026-11-18T21:24:39.961942",
   "dataset": "data/eval_set.jsonl",

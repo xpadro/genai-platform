@@ -1,13 +1,13 @@
-"""Split the golden set into regression / capability from k graded runs.
+"""Split a golden set into regression / capability from k graded runs of it.
 
 - regression: cases the current SUT gets fully right (every field) in ALL k runs.
   A later failure here is an alarm: something that worked broke.
 - capability: everything else, including cases right only some of the time
   (2 of 3 isn't reliable). The hill to climb.
 
-The split lives in its OWN file next to the golden (<golden>.splits.json), not
-inside it: moving a case between splits must not change the dataset's content,
-and therefore its dataset_sha256 (the identity that says whether runs compare).
+The split lives in its OWN file next to the golden (<golden>.splits.json), not inside it:
+moving a case between splits must not change the dataset's content, and therefore its
+dataset_sha256 (the identity that says whether runs compare).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from .runner import dataset_sha256, run_dir
+from .runner import REPO_ROOT, file_sha256, repo_path
 
 REGRESSION = "regression"
 CAPABILITY = "capability"
@@ -40,30 +40,30 @@ def assign_splits(reports: list[dict]) -> dict[str, str]:
     }
 
 
-def splits_path(golden: str | Path) -> Path:
-    golden = Path(golden)
+def splits_path(golden: Path) -> Path:
     return golden.with_name(f"{golden.stem}.splits.json")
 
 
-def split_main(golden: str | Path, run_ids: list[str], out_dir: str | Path) -> Path:
-    if len(run_ids) < 2:
+def split_runs(run_dirs: list[Path]) -> Path:
+    """Read k graded runs of the same dataset and write <dataset>.splits.json next to it."""
+    if len(run_dirs) < 2:
         raise ValueError("need at least 2 runs: one sample can't tell signal from noise")
-    expected = dataset_sha256(golden)
-    reports = []
-    for run_id in run_ids:
-        folder = run_dir(out_dir, run_id)
-        meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-        if meta.get("dataset_sha256") != expected:
-            raise ValueError(f"run {run_id} was made on a different dataset than {golden}")
-        reports.append(json.loads((folder / "report.json").read_text(encoding="utf-8")))
+    metas = [json.loads((d / "meta.json").read_text(encoding="utf-8")) for d in run_dirs]
+    reports = [json.loads((d / "report.json").read_text(encoding="utf-8")) for d in run_dirs]
+
+    golden = REPO_ROOT / metas[0]["dataset"]
+    sha = file_sha256(golden)
+    for run_dir, meta in zip(run_dirs, metas, strict=True):
+        if meta["dataset_sha256"] != sha:
+            raise ValueError(f"run {run_dir} was made on a different dataset than {golden} (as it is now)")
 
     splits = assign_splits(reports)
     path = splits_path(golden)
     payload = {
-        "dataset": str(golden),
-        "dataset_sha256": expected,
-        "runs": run_ids,
-        "k": len(run_ids),
+        "dataset": repo_path(golden),
+        "dataset_sha256": sha,
+        "runs": [repo_path(d) for d in run_dirs],
+        "k": len(run_dirs),
         "date": date.today().isoformat(),
         "rule": "regression = every field correct in all k runs; capability = the rest",
         "splits": dict(sorted(splits.items())),

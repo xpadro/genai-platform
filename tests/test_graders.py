@@ -1,18 +1,18 @@
-"""Tests for Piece 3 (graders) with a mocked judge — no API spend.
+"""Graders with a mocked judge — no API spend.
 
-They cover the three outcomes of grade_case (graded / parse_error / sut_error)
-and the LB2 boundary: semantic scope ("auth" ≈ "authentication") via the judge.
+They cover the three outcomes the harness gives a trace (graded / parse_error / sut_error,
+llm_evals/grader.py) and the commit_extraction verdicts, incl. the LB2 boundary: semantic
+scope ("auth" ≈ "authentication") via the judge.
 """
 
 import json
 
 import pytest
 from llm_client import LLMResult
-from tasks.commit_extraction.task import (
-    grade_case,
-    grade_issues,
-    grade_type,
-)
+
+from llm_evals.grader import grade_trace
+from tasks.commit_extraction import task
+from tasks.commit_extraction.task import grade, grade_issues, grade_type
 
 # --- Test double: a fake judge that doesn't touch the network ---
 
@@ -42,10 +42,10 @@ class FakeJudge:
 
 
 def make_trace(response: str, golden: dict, status: str = "ok") -> dict:
-    """A trace from <run_id>.jsonl. `response` is the SUT's RAW text."""
+    """A trace from traces.jsonl. `response` is the SUT's RAW text."""
     return {
         "case_id": "test-case",
-        "message": "irrelevant to the grader",
+        "input": "irrelevant to the grader",
         "golden": golden,
         "response": response,
         "status": status,
@@ -79,69 +79,61 @@ def test_grade_type_none_is_false():
     assert grade_type(None, "feat") is False
 
 
-# --- grade_case tests: the three outcomes ---
+# --- The harness: the three outcomes of a trace ---
 
 
-def test_grade_case_all_correct():
-    response = json.dumps(GOLDEN)  # the SUT got everything right, valid JSON
-    trace = make_trace(response, GOLDEN)
-    result = grade_case(trace, FakeJudge(verdict="correct"))
+def test_valid_response_is_graded_with_the_task_verdicts():
+    trace = make_trace(json.dumps(GOLDEN), GOLDEN)  # the SUT got everything right, valid JSON
 
-    assert result["outcome"] == "graded"
-    assert result["fields"]["type"] is True
-    assert result["fields"]["scope"] is True
-    assert result["fields"]["breaking_change"] is True
-    assert result["fields"]["issues"] is True
+    result = grade_trace(trace, task, FakeJudge(verdict="correct"))
+
+    assert result == {"case_id": "test-case", "outcome": "graded", "fields": dict.fromkeys(task.FIELDS, True)}
 
 
-def test_grade_case_malformed_json():
-    response = "this is not json {"  # the SUT returned garbage
-    trace = make_trace(response, GOLDEN)
-    result = grade_case(trace, FakeJudge())
+def test_malformed_json_is_a_parse_error():
+    trace = make_trace("this is not json {", GOLDEN)  # the SUT returned garbage
 
-    assert result["outcome"] == "parse_error"
+    assert grade_trace(trace, task, FakeJudge())["outcome"] == "parse_error"
 
 
-def test_grade_case_sut_down():
+def test_sut_down_is_a_sut_error():
     trace = make_trace(response="", golden=GOLDEN, status="unavailable")
-    result = grade_case(trace, FakeJudge())
 
-    assert result["outcome"] == "sut_error"
+    assert grade_trace(trace, task, FakeJudge()) == {
+        "case_id": "test-case", "outcome": "sut_error", "status": "unavailable"}
 
 
-def test_grade_case_scope_synonym_demonstrates_LB2():
+# --- commit_extraction verdicts: grade(response, golden, judge) ---
+
+
+def test_scope_synonym_demonstrates_LB2():
     # The SUT extracts "authentication"; the golden says "auth".
     # Exact-match (code) WOULD FAIL; the judge (mocked to correct) approves it.
-    pred = {
-        "type": "feat",
-        "scope": "authentication",
-        "breaking_change": False,
-        "issues": ["PROJ-101"],
-    }
-    trace = make_trace(json.dumps(pred), GOLDEN)
-    result = grade_case(trace, FakeJudge(verdict="correct"))
+    response = {**GOLDEN, "scope": "authentication"}
 
-    assert result["fields"]["scope"] is True
-    assert result["fields"]["type"] is True
+    fields = grade(response, GOLDEN, FakeJudge(verdict="correct"))
 
-def test_grade_case_scope_judge_rejects():
-    # golden "auth", pred "billing": the judge (mocked) says incorrect → scope False
-    pred = {"type": "feat", "scope": "billing", "breaking_change": False, "issues": ["PROJ-101"]}
-    trace = make_trace(json.dumps(pred), GOLDEN)
-    result = grade_case(trace, FakeJudge(verdict="incorrect"))
+    assert fields["scope"] is True
+    assert fields["type"] is True
 
-    assert result["fields"]["scope"] is False
 
-def test_grade_scope_judge_down_raises():
-    pred = {"type": "feat", "scope": "authentication", "breaking_change": False, "issues": ["PROJ-101"]}
-    trace = make_trace(json.dumps(pred), GOLDEN)
+def test_scope_judge_rejects():
+    # golden "auth", response "billing": the judge (mocked) says incorrect → scope False
+    response = {**GOLDEN, "scope": "billing"}
+
+    assert grade(response, GOLDEN, FakeJudge(verdict="incorrect"))["scope"] is False
+
+
+def test_judge_down_raises():
+    response = {**GOLDEN, "scope": "authentication"}
+
     with pytest.raises(RuntimeError):
-        grade_case(trace, FakeJudge(status="unavailable"))
+        grade(response, GOLDEN, FakeJudge(status="unavailable"))
 
 
-def test_grade_scope_truncated_judge_raises_instead_of_grading_incorrect():
+def test_truncated_judge_raises_instead_of_grading_incorrect():
     """A judge reply cut at max_tokens has no VERDICT line: broken instrument, not data."""
-    pred = {"type": "feat", "scope": "authentication", "breaking_change": False, "issues": ["PROJ-101"]}
-    trace = make_trace(json.dumps(pred), GOLDEN)
+    response = {**GOLDEN, "scope": "authentication"}
+
     with pytest.raises(RuntimeError, match="status=truncated"):
-        grade_case(trace, FakeJudge(status="truncated"))
+        grade(response, GOLDEN, FakeJudge(status="truncated"))

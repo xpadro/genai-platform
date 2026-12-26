@@ -4,10 +4,11 @@ import json
 
 import pytest
 
-from llm_evals.__main__ import run_eval
+from llm_evals._offline import FakeSUT
+from llm_evals.__main__ import grade_command
 from llm_evals.dataset import load_cases
+from llm_evals.runner import generate
 from tasks.commit_extraction import task
-from tasks.commit_extraction.task import grade_case
 
 UNLABELED = [
     {"id": "angular-abc1234", "input": "fix typo", "selection": "random"},
@@ -15,52 +16,34 @@ UNLABELED = [
 ]
 
 
-def _write_jsonl(path, rows):
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+def _generate(tmp_path):
+    sample = tmp_path / "sample.jsonl"
+    sample.write_text("".join(json.dumps(r) + "\n" for r in UNLABELED), encoding="utf-8")
+    run_dir = tmp_path / "run"
+    generate(load_cases(sample), FakeSUT(), run_dir, task="commit_extraction", dataset=sample,
+             rules_path=task.RULES_PATH, output_schema=task.OUTPUT_SCHEMA, fake=True)
+    return run_dir
 
 
 def test_case_without_golden_loads_with_golden_none(tmp_path):
     sample = tmp_path / "sample.jsonl"
-    _write_jsonl(sample, UNLABELED)
+    sample.write_text("".join(json.dumps(r) + "\n" for r in UNLABELED), encoding="utf-8")
 
-    cases = load_cases(sample)
-
-    assert [c.golden for c in cases] == [None, None]
+    assert [c.golden for c in load_cases(sample)] == [None, None]
 
 
-def test_grading_a_trace_without_golden_fails_loud():
-    trace = {
-        "case_id": "angular-abc1234",
-        "status": "ok",
-        "response": '{"type": "docs", "scope": null, "breaking_change": false, "issues": []}',
-        "golden": None,
-    }
+def test_an_unlabeled_set_can_be_generated(tmp_path):
+    run_dir = _generate(tmp_path)
 
-    with pytest.raises(ValueError, match="no golden"):
-        grade_case(trace, judge_client=None)
+    traces = [json.loads(l) for l in (run_dir / "traces.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [t["case_id"] for t in traces] == ["angular-abc1234", "kafka-def5678"]
+    assert all(t["golden"] is None for t in traces)
 
 
-def test_generate_only_freezes_traces_and_writes_no_report(tmp_path):
-    sample = tmp_path / "sample.jsonl"
-    _write_jsonl(sample, UNLABELED)
-    out = tmp_path / "out"
-
-    result = run_eval(task, sample, out, fake=True, generate_only=True)
-
-    assert result is None
-    (traces_path,) = (out / "runs").glob("*/traces.jsonl")
-    lines = [json.loads(l) for l in traces_path.read_text(encoding="utf-8").splitlines()]
-    assert [l["case_id"] for l in lines] == ["angular-abc1234", "kafka-def5678"]
-    assert all(l["golden"] is None for l in lines)
-    assert not list((out / "runs").glob("*/report.json"))
-
-
-def test_full_run_on_unlabeled_set_fails_instead_of_reporting(tmp_path):
-    sample = tmp_path / "sample.jsonl"
-    _write_jsonl(sample, UNLABELED)
-    out = tmp_path / "out"
+def test_grading_an_unlabeled_run_fails_instead_of_reporting(tmp_path):
+    run_dir = _generate(tmp_path)
 
     with pytest.raises(ValueError, match="no golden"):
-        run_eval(task, sample, out, fake=True)
+        grade_command(run_dir)
 
-    assert not list((out / "runs").glob("*/report.json"))
+    assert not (run_dir / "report.json").exists()

@@ -4,19 +4,17 @@ Extract type / scope / breaking_change / issues from a PR or commit message.
 The harness is generic; everything specific to this task is here:
 
 - RULES_PATH     the SUT's system prompt (spec/rules.md)
-- OUTPUT_SCHEMA  the answer's shape, enforced by the API (structured outputs)
+- OUTPUT_SCHEMA  the response's shape, enforced by the API (structured outputs)
 - FIELDS         the fields graded and reported
-- grade_case()   how one frozen response is graded
+- grade()        one verdict per field, from the parsed response and the golden
 
-The graders read the frozen RAW response, parse it, and emit a verdict per field.
-The json.loads lives here: if the raw doesn't parse, that's a GRADE (parse_error), not a crash.
-LB2 boundary: code-based for the enumerable fields (type/breaking_change/issues),
+The harness (llm_evals/grader.py) handles sut_error / parse_error and calls grade() only
+with a parsed response. LB2 boundary: code-based for the enumerable fields (type/breaking_change/issues),
 LLM-judge for the open-vocabulary one (scope).
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from llm_client import LLMClient
@@ -60,10 +58,6 @@ OUTPUT_SCHEMA = {
 
 FIELDS = ["type", "scope", "breaking_change", "issues"]
 
-
-def prepare_input(case, upstream_traces: dict | None = None) -> str:
-    """The SUT gets the commit message as is (this task has no upstream stage)."""
-    return case.input
 
 # --- Code-based graders (deterministic, 0 LLM calls) ---
 
@@ -129,39 +123,13 @@ def grade_scope(predicted: str | None, golden: str, judge_client: LLMClient) -> 
     return verdict == "correct"
 
 
-# --- Orchestration: grade a full case ---
+# --- One verdict per field ---
 
 
-def grade_case(trace: dict, judge_client: LLMClient) -> dict:
-    # Decision 1: distinct outcomes, without blowing up.
-    if trace["status"] != "ok":
-        return {
-            "case_id": trace["case_id"],
-            "outcome": "sut_error",
-            "status": trace["status"],
-        }
-    try:
-        response = json.loads(trace["response"])
-    except json.JSONDecodeError:
-        return {"case_id": trace["case_id"], "outcome": "parse_error"}
-
-    golden = trace["golden"]
-    if golden is None:
-        # No labels = nothing to grade against. Fail loud: an unlabeled run (an
-        # error-analysis sample) graded by mistake must not produce a plausible report.
-        raise ValueError(
-            f"case {trace['case_id']!r} has no golden: this run can't be graded "
-            "(generate it with --generate-only and annotate it by hand)"
-        )
+def grade(response: dict, golden: dict, judge_client: LLMClient) -> dict[str, bool]:
     return {
-        "case_id": trace["case_id"],
-        "outcome": "graded",
-        "fields": {
-            "type": grade_type(response.get("type"), golden["type"]),
-            "breaking_change": grade_breaking_change(
-                response.get("breaking_change"), golden["breaking_change"]
-            ),
-            "issues": grade_issues(response.get("issues"), golden["issues"]),
-            "scope": grade_scope(response.get("scope"), golden["scope"], judge_client),
-        },
+        "type": grade_type(response.get("type"), golden["type"]),
+        "breaking_change": grade_breaking_change(response.get("breaking_change"), golden["breaking_change"]),
+        "issues": grade_issues(response.get("issues"), golden["issues"]),
+        "scope": grade_scope(response.get("scope"), golden["scope"], judge_client),
     }

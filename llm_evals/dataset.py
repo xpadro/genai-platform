@@ -1,11 +1,13 @@
-"""Piece 1 of the harness: the dataset.
+"""The dataset: cases versioned in JSONL (git), one per line.
 
-Cases versioned in JSONL (git). Each case = input + expected golden.
-The dataset is data, not code: it's read, not generated on the fly.
+Each line has an `id`, an `input` (what the SUT receives, as is) and a `golden` (the right
+answer for this task). Other keys (tags, provenance, purpose...) are for humans and are
+dropped here. Lines starting with # are comments.
 
-`golden` is optional: an error-analysis sample (real commits, not labeled yet)
-has none. Such a set can be GENERATED but never GRADED (graders.grade_case raises).
+`golden` is optional: an error-analysis sample (real commits, not labeled yet) has none.
+Such a set can be GENERATED but never GRADED (grader.grade_traces raises).
 """
+
 from __future__ import annotations
 
 import json
@@ -20,18 +22,12 @@ class EvalCase:
     golden: dict | None
 
 
-def load_cases(path: str | Path) -> list[EvalCase]:
+def load_cases(path: Path) -> list[EvalCase]:
     cases: list[EvalCase] = []
-    for i, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines()):
+    for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        obj = json.loads(line)
-        cases.append(
-            EvalCase(
-                id=obj.get("id", f"case-{i}"),
-                input=obj["input"],
-                golden=obj.get("golden"),
-            )
-        )
+        row = json.loads(line)
+        cases.append(EvalCase(id=row["id"], input=row["input"], golden=row.get("golden")))
     return cases

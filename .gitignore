@@ -6,8 +6,8 @@ __pycache__/
 *.egg-info/
 .DS_Store
 
-# Scratch output of each run: tasks/<task>/runs/<run_id>/ (baselines/ and error_analysis/ stay tracked)
-tasks/*/runs/
+# Runs are versioned (any run can feed the next stage); fake runs (--fake) are meaningless, never committed
+tasks/*/runs/*-fake/
 
 # Editor settings are per-machine (interpreter path differs on Windows/Linux)
 .vscode/

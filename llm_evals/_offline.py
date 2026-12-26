@@ -1,14 +1,10 @@
-"""Offline doubles to smoke-test the whole pipeline without spending API.
+"""Offline doubles for `python -m llm_evals generate ... --fake` (no API spend).
 
-Used ONLY by `python -m llm_evals run --fake`. They mimic the surface the
-runner and the judge grader actually touch (`.complete()`, `.model`,
-`.fallback_model`), so the pipeline runs end-to-end, offline and
-deterministically. Both satisfy llm_client.LLMClient (structurally, no
-inheritance); real runs use llm_client.ProductionLLMClient instead.
-
-These are NOT the SUT and NOT a real judge: they exist to exercise the WIRING,
-not to measure a model. The numbers a fake run reports are meaningless by design.
+They exist to exercise the WIRING, not to measure a model: the numbers of a fake run are
+meaningless by design. Both satisfy llm_client.LLMClient structurally (.complete(), .model,
+.fallback_model).
 """
+
 from __future__ import annotations
 
 import json
@@ -16,53 +12,35 @@ import json
 from llm_client import LLMResult
 
 
-class FakeSUT:
-    """Stands in for the system under test (SUT) inside the runner.
+def minimal_response(schema: dict):
+    """The simplest value that fits a JSON schema: first enum value, "", False, 0, [] or an
+    object with every property. Generic: the fake knows nothing about any task."""
+    if "enum" in schema:
+        return schema["enum"][0]
+    kind = schema.get("type")
+    if isinstance(kind, list):  # e.g. ["string", "null"]
+        kind = kind[0]
+    if kind == "object":
+        return {name: minimal_response(sub) for name, sub in schema.get("properties", {}).items()}
+    return {"array": [], "boolean": False, "string": "", "integer": 0, "number": 0}.get(kind)
 
-    Returns one fixed, plausible extraction for EVERY case. It never sees the
-    golden, so across the dataset some fields land right and some wrong -> the
-    report shows a realistic mix per field. All outputs are valid JSON, so every
-    case ends up `graded` (to see the parse_error/sut_error paths flow through
-    the report, make this return garbage or a non-ok status for one case).
-    """
+
+class FakeSUT:
+    """Answers every case with the minimal response that fits the task's output schema."""
 
     model = "fake-sut"
     fallback_model = "fake-sut-fallback"
 
-    def complete(
-        self, system, messages, max_tokens: int = 1024, output_schema=None
-    ) -> LLMResult:
-        if output_schema and "areas" in output_schema.get("properties", {}):
-            canned = json.dumps({"areas": [], "breaking_changes": []})  # changelog task
-        else:
-            canned = json.dumps(
-                {"type": "feat", "scope": "auth", "breaking_change": False, "issues": []}
-            )
-        return LLMResult(
-            text=canned,
-            model=self.model,
-            status="ok",
-            input_tokens=0,
-            output_tokens=0,
-            cost_usd=0.0,
-        )
+    def complete(self, system, messages, max_tokens: int = 1024, output_schema=None) -> LLMResult:
+        text = json.dumps(minimal_response(output_schema or {}))
+        return LLMResult(text=text, model=self.model, status="ok", input_tokens=0, output_tokens=0, cost_usd=0.0)
 
 
 class FakeJudge:
-    """Stands in for the judge_client in grade_scope.
-
-    Always returns 'VERDICT: correct' so the semantic-scope path runs offline
-    without hitting the API. (grade_scope only reads .status and .text.)
-    """
+    """Always answers 'VERDICT: correct', so the judge path runs offline."""
 
     model = "fake-judge"
     fallback_model = "fake-judge-fallback"
 
-    def complete(
-        self, system, messages, max_tokens: int = 1024, output_schema=None
-    ) -> LLMResult:
-        return LLMResult(
-            text="reasoning goes here.\nVERDICT: correct",
-            model=self.model,
-            status="ok",
-        )
+    def complete(self, system, messages, max_tokens: int = 1024, output_schema=None) -> LLMResult:
+        return LLMResult(text="reasoning goes here.\nVERDICT: correct", model=self.model, status="ok")

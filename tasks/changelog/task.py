@@ -2,13 +2,14 @@
 
 Stage 2 of the chain: from the commits of one release and the metadata stage 1 extracted for each
 (type, scope, breaking_change, issues), write release notes grouped by area, with a final section
-of breaking changes. Rules: spec/rules.md. Golden: datasets/golden_v1.jsonl, derived from the
-commit-extraction golden by build_golden.py.
+of breaking changes. Rules: spec/rules.md.
 
-Two ways to evaluate it (the only difference is where each commit's metadata comes from):
-- output eval: the golden metadata (the ideal stage-1 output) → is stage 2 right on its own?
-- system eval (--upstream-run <run_id>): what a real stage-1 run produced → is the chain right?
-The golden (the facts to check) never comes from a run, so a stage-1 error shows up as a failure.
+The harness knows nothing about eval modes: it runs whatever input file it is given. Both input
+files are built by build_inputs.py from datasets/releases.jsonl, and differ ONLY in where each
+commit's metadata comes from:
+- datasets/input_golden.jsonl   stage 1's golden labels   → output eval: is stage 2 right on its own?
+- datasets/input_run_<id>.jsonl what a stage-1 run answered → system eval: is the chain right?
+The golden (the facts to check) is the same in both, so a stage-1 error shows up as a failure.
 
 Rubric, code-graded criteria (FIELDS). Judge-graded criteria about the text (effect for the user,
 main change, nothing invented) are added in Phase 5, after reading real outputs.
@@ -16,14 +17,12 @@ main change, nothing invented) are added in Phase 5, after reading real outputs.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from llm_client import LLMClient
 
 TASK_DIR = Path(__file__).resolve().parent
 RULES_PATH = TASK_DIR / "spec" / "rules.md"
-UPSTREAM_TASK = "commit_extraction"
 
 ENTRY_MAX_WORDS = 25
 IMPACT_MAX_WORDS = 40
@@ -73,74 +72,12 @@ OUTPUT_SCHEMA = {
 FIELDS = ["inclusion", "areas", "breaking", "issues", "length"]
 
 
-def prepare_input(case, upstream_traces: dict | None = None) -> str:
-    """Build the message stage 2 receives: a JSON string in the input format of spec/rules.md
-    ({"project", "commits": [{"case_id", "commit_text", "metadata"}]}; examples in tasks/README.md).
-    
-    - Output eval (upstream_traces is None): metadata = the golden metadata already in the case
-      (case.input["commits"][i]["metadata"]).
-    
-    - System eval: metadata = what stage 1 answered for that commit, i.e. json.loads of
-      upstream_traces[case_id]["response"]. A commit whose stage-1 trace isn't usable (status != "ok"
-      or a response that doesn't parse) does NOT reach stage 2: leave it out of the message.
-      It stays in the golden (case.golden), so the inclusion criterion fails and the
-      attribution points to stage 1.
-    
-    Stage 2 must never see the trace's "golden" field (it would hide stage-1 errors).
-    """
-    if upstream_traces is None:
-        return json.dumps({"project": case.input["project"], "commits": case.input["commits"]})
-
-    commits = []
-    for commit in case.input["commits"]:
-        case_id = commit["case_id"]
-
-        if case_id not in upstream_traces:
-            continue
-
-        trace = upstream_traces[case_id]
-        if trace["status"] != "ok":
-            continue
-        
-        try:
-            metadata = json.loads(trace["response"])
-        except json.JSONDecodeError:
-            continue
-        commit["metadata"] = metadata
-        commits.append(commit)
-    return json.dumps({"project": case.input["project"], "commits": commits})
-
-
-def attribute(trace: dict, upstream_traces: dict | None) -> dict:
-    """Which stage caused each failed fact of one graded release (system eval).
-
-    Compare, for each commit in the golden, what stage 1 produced (upstream_traces) with the golden
-    metadata (the commits in the case input carry it): if stage 1 had no usable output or got the
-    relevant field wrong, the cause is stage 1; if stage 1 was right and the changelog is still
-    wrong, the cause is stage 2. Returns {case_id: "stage1" | "stage2"} for the commits involved in
-    a failed criterion.
-
-    YOUR CODE (Phase 6).
-    """
-    raise NotImplementedError
-
-
 def _words(text: str) -> int:
     return len(text.split())
 
 
-def grade_case(trace: dict, judge_client: LLMClient) -> dict:
-    """Code-graded rubric criteria for one release (the trace's golden: the facts to check)."""
-    if trace["status"] != "ok":
-        return {"case_id": trace["case_id"], "outcome": "sut_error", "status": trace["status"]}
-    try:
-        response = json.loads(trace["response"])
-    except json.JSONDecodeError:
-        return {"case_id": trace["case_id"], "outcome": "parse_error"}
-    golden = trace["golden"]
-    if golden is None:
-        raise ValueError(f"case {trace['case_id']!r} has no golden: this run can't be graded")
-
+def grade(response: dict, golden: dict, judge_client: LLMClient) -> dict[str, bool]:
+    """Code-graded rubric criteria for one release. judge_client is unused until Phase 5."""
     entries = [(a["area"], e) for a in response["areas"] for e in a["entries"]]
     listed = [e["case_id"] for _, e in entries]
     area_of = {e["case_id"]: area for area, e in entries}
@@ -149,19 +86,15 @@ def grade_case(trace: dict, judge_client: LLMClient) -> dict:
     breaking_listed = [b["case_id"] for b in response["breaking_changes"]]
 
     return {
-        "case_id": trace["case_id"],
-        "outcome": "graded",
-        "fields": {
-            # every golden commit exactly once, nothing extra
-            "inclusion": sorted(listed) == sorted(golden["included"]),
-            # every listed commit in its golden area (scope as is, or "other")
-            "areas": all(area_of[cid] == golden_area.get(cid) for cid in listed),
-            # exactly the breaking ones
-            "breaking": sorted(breaking_listed) == sorted(golden["breaking"]),
-            # each entry cites exactly its commit's issues
-            "issues": all(issues_of[cid] == sorted(golden["issues"].get(cid, [])) for cid in listed),
-            # entries ≤ 25 words, impacts ≤ 40
-            "length": all(_words(e["text"]) <= ENTRY_MAX_WORDS for _, e in entries)
-            and all(_words(b["impact"]) <= IMPACT_MAX_WORDS for b in response["breaking_changes"]),
-        },
+        # every golden commit exactly once, nothing extra
+        "inclusion": sorted(listed) == sorted(golden["included"]),
+        # every listed commit in its golden area (scope as is, or "other")
+        "areas": all(area_of[cid] == golden_area.get(cid) for cid in listed),
+        # exactly the breaking ones
+        "breaking": sorted(breaking_listed) == sorted(golden["breaking"]),
+        # each entry cites exactly its commit's issues
+        "issues": all(issues_of[cid] == sorted(golden["issues"].get(cid, [])) for cid in listed),
+        # entries ≤ 25 words, impacts ≤ 40
+        "length": all(_words(e["text"]) <= ENTRY_MAX_WORDS for _, e in entries)
+        and all(_words(b["impact"]) <= IMPACT_MAX_WORDS for b in response["breaking_changes"]),
     }

@@ -1,12 +1,12 @@
-"""Changelog task: derived golden, code-graded rubric, and the two eval modes."""
+"""Changelog task: derived golden, code-graded rubric, and the input files of the two eval modes."""
 
 import json
 
 import pytest
 
-from llm_evals.dataset import EvalCase
 from tasks.changelog import task
 from tasks.changelog.build_golden import expected_facts
+from tasks.changelog.build_inputs import build_cases, from_dataset, from_run
 
 
 def _commit(cid, type_, scope=None, breaking=False, issues=()):
@@ -20,19 +20,15 @@ COMMITS = [
     _commit("c3", "test", "router"),                     # excluded
     _commit("c4", "feat", None),                          # no scope: area "other"
 ]
-CASE = EvalCase(id="r1", input={"project": "p", "commits": COMMITS}, golden=expected_facts(COMMITS))
+GOLDEN = expected_facts(COMMITS)
 
 
 def test_expected_facts_follow_the_inclusion_and_area_rules():
-    facts = CASE.golden
+    facts = GOLDEN
     assert facts["included"] == ["c1", "c2", "c4"]
     assert facts["areas"] == {"router": ["c1"], "forms": ["c2"], "other": ["c4"]}
     assert facts["breaking"] == ["c2"]
     assert facts["issues"] == {"c1": ["#1"], "c2": [], "c4": []}
-
-
-def _trace(response: dict) -> dict:
-    return {"case_id": "r1", "status": "ok", "response": json.dumps(response), "golden": CASE.golden}
 
 
 GOOD = {
@@ -46,13 +42,13 @@ GOOD = {
 
 
 def test_a_correct_changelog_passes_every_criterion():
-    assert task.grade_case(_trace(GOOD), judge_client=None)["fields"] == dict.fromkeys(task.FIELDS, True)
+    assert task.grade(GOOD, GOLDEN, judge_client=None) == dict.fromkeys(task.FIELDS, True)
 
 
 def test_a_missing_breaking_change_fails_breaking_only():
     response = {**GOOD, "breaking_changes": []}
 
-    fields = task.grade_case(_trace(response), judge_client=None)["fields"]
+    fields = task.grade(response, GOLDEN, judge_client=None)
 
     assert fields["breaking"] is False
     assert fields["inclusion"] and fields["areas"] and fields["issues"]
@@ -62,41 +58,56 @@ def test_an_excluded_commit_listed_fails_inclusion():
     response = json.loads(json.dumps(GOOD))
     response["areas"][0]["entries"].append({"case_id": "c3", "text": "More tests.", "issues": []})
 
-    assert task.grade_case(_trace(response), judge_client=None)["fields"]["inclusion"] is False
+    assert task.grade(response, GOLDEN, judge_client=None)["inclusion"] is False
 
 
 def test_a_long_entry_fails_length():
     response = json.loads(json.dumps(GOOD))
     response["areas"][0]["entries"][0]["text"] = "word " * 26
 
-    assert task.grade_case(_trace(response), judge_client=None)["fields"]["length"] is False
+    assert task.grade(response, GOLDEN, judge_client=None)["length"] is False
 
 
-# --- prepare_input: user's code. These pin the behaviour. ---
+# --- build_inputs: the same releases, metadata from one stage-1 source ---
 
-def _sent(message: str) -> dict:
-    return {c["case_id"]: c for c in json.loads(message)["commits"]}
-
-
-def test_output_eval_sends_the_golden_metadata():
-    sent = _sent(task.prepare_input(CASE, None))
-
-    assert set(sent) == {"c1", "c2", "c3", "c4"}
-    assert sent["c2"]["metadata"]["breaking_change"] is True
+RELEASES = [{"id": "r1", "project": "p", "commits": ["c1", "c2", "c3", "c4"], "golden": GOLDEN}]
+STAGE1_DATASET = [{"id": c["case_id"], "input": c["commit_text"], "golden": c["metadata"]} for c in COMMITS]
 
 
-def test_system_eval_sends_stage1_metadata_and_drops_failed_commits():
-    stage1 = {
-        "c1": {"status": "ok", "response": json.dumps(COMMITS[0]["metadata"]), "golden": COMMITS[0]["metadata"]},
-        "c2": {"status": "ok", "response": json.dumps({**COMMITS[1]["metadata"], "breaking_change": False}),
-               "golden": COMMITS[1]["metadata"]},           # stage 1 missed the breaking change
-        "c3": {"status": "ok", "response": "not json", "golden": COMMITS[2]["metadata"]},  # unusable
-        "c4": {"status": "unavailable", "response": "", "golden": COMMITS[3]["metadata"]},  # failed
-    }
+def _trace(commit: dict, response: str, status: str = "ok") -> dict:
+    return {"case_id": commit["case_id"], "input": commit["commit_text"], "golden": commit["metadata"],
+            "response": response, "status": status}
 
-    message = task.prepare_input(CASE, stage1)
-    sent = _sent(message)
 
-    assert set(sent) == {"c1", "c2"}
-    assert sent["c2"]["metadata"]["breaking_change"] is False   # the stage-1 error reaches stage 2
-    assert "golden" not in message                               # no leak of the labels
+def _commits(case: dict) -> dict:
+    return {c["case_id"]: c for c in case["input"]["commits"]}
+
+
+def test_input_from_the_golden_carries_the_golden_metadata():
+    (case,), dropped = build_cases(RELEASES, from_dataset(STAGE1_DATASET))
+
+    assert dropped == []
+    assert _commits(case)["c2"] == COMMITS[1]
+    assert case["golden"] == GOLDEN
+
+
+def test_input_from_a_run_carries_what_stage1_answered_and_drops_failed_commits():
+    traces = [
+        _trace(COMMITS[0], json.dumps(COMMITS[0]["metadata"])),
+        _trace(COMMITS[1], json.dumps({**COMMITS[1]["metadata"], "breaking_change": False})),  # stage-1 miss
+        _trace(COMMITS[2], "not json"),                                                         # unusable
+        _trace(COMMITS[3], "", status="unavailable"),                                           # failed
+    ]
+
+    (case,), dropped = build_cases(RELEASES, from_run(traces))
+
+    assert set(_commits(case)) == {"c1", "c2"}
+    assert _commits(case)["c2"]["metadata"]["breaking_change"] is False   # the stage-1 error reaches stage 2
+    assert dropped == ["c3", "c4"]
+    assert case["golden"] == GOLDEN                                       # the golden doesn't move
+    assert "golden" not in json.dumps(case["input"])                      # no leak of the labels
+
+
+def test_a_commit_missing_from_the_source_is_an_error():
+    with pytest.raises(ValueError, match="wrong source"):
+        build_cases(RELEASES, from_dataset(STAGE1_DATASET[:3]))

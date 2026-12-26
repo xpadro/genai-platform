@@ -2,13 +2,14 @@
 
 [← task](../README.md)
 
-Copies of the eval runs worth keeping. `runs/` is git-ignored; this folder is the **only place
-where what the model answered is versioned**.
+Named copies of the runs worth keeping. Every run in `runs/` is versioned too (except `-fake`
+ones); a baseline gives a run a **name** (`run-4-golden-v2-fixed`) and a row in the baseline table, so
+a figure in the README can point to it.
 
-## Why keep them if the golden set is already in git?
+## Why keep runs if the golden set is already in git?
 
-Git keeps the **golden set** (inputs and labels). It does not keep **what the model answered**, and
-that can't be regenerated:
+The golden set (inputs and labels) doesn't say **what the model answered**, and that can't be
+regenerated:
 
 - the model is not deterministic: the same golden and prompt tomorrow give slightly different answers;
 - models get retired: an old run may become impossible to reproduce;
@@ -21,19 +22,25 @@ Every baseline is a copy of one `runs/<run_id>/` folder:
 | File | What it is | What it's for |
 |---|---|---|
 | `report.json` | Accuracy per field and the grade of every case | Compare with later runs ("type was 87.5%, now 92.5%") |
-| `traces.jsonl` | One trace per case: `message` (what the model received), raw `response`, status, cost, **and a copy of that day's label** | Re-grade with a new grader without re-generating (0 API calls). It grades against the **old labels**, so only the grader changes |
-| `meta.json` | The full SUT config: model, params, schema, **the full prompt text**, `dataset_sha256`, `rules_sha256` | Tell what changed between two runs; tell whether two runs are comparable (same `dataset_sha256` = same golden) without needing the old golden; even re-run the old SUT, since the prompt is stored in full |
+| `traces.jsonl` | One trace per case: `input` (what the model received), raw `response`, status, cost, **and a copy of that day's label** | Re-grade with a new grader without re-generating (0 API calls). It grades against the **old labels**, so only the grader changes |
+| `meta.json` | `task` (which `task.py` grades it), the full SUT config: model, params, schema, **the full prompt text**, `dataset_sha256`, `rules_sha256` | Tell what changed between two runs; tell whether two runs are comparable (same `dataset_sha256` = same golden) without needing the old golden; even re-run the old SUT, since the prompt is stored in full |
 
 If you ever need the exact golden of an old run, its `dataset_sha256` lets you find it in git.
 
 **Who graded it:** since 2026-12-19, `report.json` records the judge (`grading.judge_model` +
-`task_graders_sha256`). Baselines 0–3 predate this and don't. The graders' code version is still
-not recorded.
+`task_graders_sha256`, the hash of the task's `task.py`, i.e. the graders' code). Baselines 0–3
+predate this and don't.
+
+Re-grade any baseline (new grader, same frozen answers): `python -m llm_evals grade <its folder>`.
+
+**Migrated on 2026-12-26** (harness redesign, keys only, no value changed): the trace field
+`message` is `input` again, and each `meta.json` gained `task` and `fake: false`, lost
+`upstream_run`, and stores `dataset`/`rules_path` relative to the repo root (they were absolute
+Windows paths). Paths of runs 0–3 point to the layout of their day (`data/...`).
 
 ## When a run becomes a baseline
 
-Runs are scratch: most are thrown away. Keep a run **only when a number or a decision will depend on
-its outputs later**. The test: *would someone need these answers to justify a figure in the README or
+Name a run **only when a number or a decision will depend on its outputs later**. The test: *would someone need these answers to justify a figure in the README or
 to compare against?*
 
 | Keep it | Example |
@@ -45,7 +52,7 @@ to compare against?*
 
 | Don't keep it | Why |
 |---|---|
-| Offline / `--fake` runs, smoke tests | They measure the wiring, not the model |
+| Offline / `--fake` runs, smoke tests | They measure the wiring, not the model (and are never committed) |
 | Runs that failed or were interrupted | Incomplete: they'd bias any comparison |
 | Exploratory runs of a change you didn't adopt | Nothing depends on them (note the finding, drop the run) |
 | Error-analysis runs | They already live, versioned, in their study (`error_analysis/<study>/runs/`) |

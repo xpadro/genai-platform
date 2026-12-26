@@ -30,10 +30,10 @@ genai-platform/
 ├── llm_evals/                          code · the GENERIC eval harness (any task)
 ├── tasks/
 │   └── commit_extraction/              everything about one task, in one folder
-│       ├── task.py                         its plugin for the harness: schema, fields, graders
+│       ├── task.py                         its plugin for the harness: rules, schema, fields, grade()
 │       ├── spec/                           rules.md (the SUT's prompt) · labeling.md (golden curation)
 │       ├── datasets/                       golden sets + splits
-│       ├── runs/<run_id>/                  scratch output of each run (git-ignored)
+│       ├── runs/<run_id>/                  output of each run (versioned; -fake runs ignored)
 │       ├── baselines/                      runs worth keeping (versioned)
 │       └── error_analysis/                 how we found out what to measure
 │   └── changelog/                      stage 2 of the chain: release notes from stage-1 metadata
@@ -42,9 +42,10 @@ genai-platform/
 └── tests/                              unit + offline end-to-end tests (no API spend)
 ```
 
-**Flow of one eval run:** `tasks/<task>/datasets/golden_vN.jsonl` + `spec/rules.md` → runner →
-`tasks/<task>/runs/<run_id>/traces.jsonl` (frozen) → the task's graders → `report.json`. Runs worth
-keeping are copied to `tasks/<task>/baselines/`.
+**Flow of one eval run:** `python -m llm_evals generate <task> <dataset.jsonl>` → frozen
+`tasks/<task>/runs/<run_id>/traces.jsonl` + `meta.json` → `python -m llm_evals grade <run_dir>` →
+`report.json`. Runs worth naming are copied to `tasks/<task>/baselines/`. The whole flow, both stages:
+[tasks/README.md](tasks/README.md).
 
 ## Getting started
 
@@ -77,7 +78,7 @@ file at the repo root (already gitignored):
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-`examples/real_run.py` and `python -m llm_evals run ...` load it automatically via
+`examples/real_run.py` and `python -m llm_evals generate|grade ...` load it automatically via
 `python-dotenv` (installed with the `dev` extra). A variable already exported in your shell
 takes precedence over the `.env` value.
 
@@ -99,7 +100,7 @@ If `ANTHROPIC_BASE_URL` is not set in your environment, you can drop that prefix
 | [llm_evals/README.md](llm_evals/README.md) | Terms (eval, harness, SUT), how an eval works, what "reproducible" means, CLI, baseline history |
 | [tasks/README.md](tasks/README.md) | **The pipeline**: the stages, and the exact input and output of each |
 | [tasks/commit_extraction/README.md](tasks/commit_extraction/README.md) | The task and the map of its folder |
-| [tasks/changelog/README.md](tasks/changelog/README.md) | Stage 2 of the chain; output eval vs system eval |
+| [tasks/changelog/README.md](tasks/changelog/README.md) | Stage 2 of the chain; output eval vs system eval (two input files) |
 | [tasks/…/spec/README.md](tasks/commit_extraction/spec/README.md) | Why `rules.md` and `labeling.md` are separate |
 | [tasks/…/baselines/README.md](tasks/commit_extraction/baselines/README.md) | What a baseline is for and what each of its files serves |
 | [tasks/…/error_analysis/README.md](tasks/commit_extraction/error_analysis/README.md) | The error-analysis process and its studies |

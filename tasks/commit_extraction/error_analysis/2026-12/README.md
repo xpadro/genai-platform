@@ -9,7 +9,7 @@ measure**: the result fed the spec (`spec/rules.md`) and the golden set.
 | File | What it is |
 |---|---|
 | `sample.jsonl` (+ `sample.meta.json`) | 40 real commits (32 random, stratified by repo; 8 targeted). Regenerates identically: cutoff date + seed (`../build_sample.py`) |
-| `runs/<run_id>/` | Frozen traces of the sample, generated without grading (`run --generate-only`) |
+| `runs/<run_id>/` | Frozen traces of the sample, generated without grading (made with the old `run --generate-only`; today: `generate`) |
 | `notes.jsonl` | Open coding: one note per trace (first failure seen), linked by `run_id` + `case_id`; traces are never edited |
 | `taxonomy.md` | Axial coding: failures grouped and counted (frequencies over the random part only), plus the spec gaps found |
 

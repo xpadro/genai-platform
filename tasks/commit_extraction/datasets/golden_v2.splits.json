@@ -1,13 +1,13 @@
 {
-  "dataset": "D:\\projectes\\ai-wrapper\\repos\\genai-platform\\tasks\\commit_extraction\\datasets\\golden_v2.jsonl",
+  "dataset": "tasks/commit_extraction/datasets/golden_v2.jsonl",
   "dataset_sha256": "dd3f7a3a5fcab65f008e1c0085cc4b6cf55b4385c3bfad6a73c21c37f5c328a8",
   "runs": [
-    "2026-12-23T13-55-30-942993",
-    "2026-12-23T13-56-26-293685",
-    "2026-12-23T13-57-24-982635"
+    "tasks/commit_extraction/baselines/run-4-golden-v2-fixed/2026-12-23T13-55-30-942993",
+    "tasks/commit_extraction/baselines/run-4-golden-v2-fixed/2026-12-23T13-56-26-293685",
+    "tasks/commit_extraction/baselines/run-4-golden-v2-fixed/2026-12-23T13-57-24-982635"
   ],
   "k": 3,
-  "date": "2026-12-23",
+  "date": "2026-12-26",
   "rule": "regression = every field correct in all k runs; capability = the rest",
   "splits": {
     "Signal-Android-327ad16": "capability",

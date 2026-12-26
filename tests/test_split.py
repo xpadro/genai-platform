@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from llm_evals.split import CAPABILITY, REGRESSION, assign_splits, split_main
+from llm_evals.runner import file_sha256
+from llm_evals.split import CAPABILITY, REGRESSION, assign_splits, split_runs
 
 
 def _report(results: dict[str, bool]) -> dict:
@@ -25,23 +26,27 @@ def test_ungraded_case_is_capability():
     assert assign_splits(reports) == {"a": CAPABILITY}
 
 
-def _fake_run(base, run_id, sha, results):
-    folder = base / "runs" / run_id
-    folder.mkdir(parents=True)
-    (folder / "meta.json").write_text(json.dumps({"dataset_sha256": sha}), encoding="utf-8")
+def _graded_run(base, name, golden, sha, results):
+    folder = base / name
+    folder.mkdir()
+    meta = {"dataset": golden.as_posix(), "dataset_sha256": sha}
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (folder / "report.json").write_text(json.dumps(_report(results)), encoding="utf-8")
+    return folder
+
+
+def _golden(tmp_path):
+    golden = tmp_path / "golden_v2.jsonl"
+    golden.write_text('{"id": "a", "input": "x", "golden": {}}\n', encoding="utf-8")
+    return golden
 
 
 def test_split_file_goes_next_to_the_golden_without_touching_it(tmp_path):
-    golden = tmp_path / "golden_v2.jsonl"
-    golden.write_text('{"id": "a", "input": "x", "golden": {}}\n', encoding="utf-8")
+    golden = _golden(tmp_path)
     before = golden.read_bytes()
-    from llm_evals.runner import dataset_sha256
-    sha = dataset_sha256(golden)
-    _fake_run(tmp_path, "r1", sha, {"a": True})
-    _fake_run(tmp_path, "r2", sha, {"a": True})
+    runs = [_graded_run(tmp_path, r, golden, file_sha256(golden), {"a": True}) for r in ("r1", "r2")]
 
-    path = split_main(golden, ["r1", "r2"], tmp_path)
+    path = split_runs(runs)
 
     assert path == tmp_path / "golden_v2.splits.json"
     assert json.loads(path.read_text(encoding="utf-8"))["splits"] == {"a": REGRESSION}
@@ -49,10 +54,8 @@ def test_split_file_goes_next_to_the_golden_without_touching_it(tmp_path):
 
 
 def test_runs_on_another_dataset_are_rejected(tmp_path):
-    golden = tmp_path / "golden_v2.jsonl"
-    golden.write_text('{"id": "a", "input": "x", "golden": {}}\n', encoding="utf-8")
-    _fake_run(tmp_path, "r1", "other", {"a": True})
-    _fake_run(tmp_path, "r2", "other", {"a": True})
+    golden = _golden(tmp_path)
+    runs = [_graded_run(tmp_path, r, golden, "other", {"a": True}) for r in ("r1", "r2")]
 
     with pytest.raises(ValueError, match="different dataset"):
-        split_main(golden, ["r1", "r2"], tmp_path)
+        split_runs(runs)

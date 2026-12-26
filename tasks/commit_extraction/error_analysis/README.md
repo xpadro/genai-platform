@@ -11,7 +11,7 @@ output feeds the spec (`spec/rules.md`) and the golden set (`datasets/`).
 | Step | What | How |
 |---|---|---|
 | 0. Sample | Pick real commits to read: mostly random, some targeted | `build_sample.py` → `<study>/sample.jsonl` (cutoff date + seed: regenerates identically) |
-| 1. Traces | Run the SUT on the sample, **without grading** (there are no labels) | `python -m llm_evals run --task commit_extraction --set <study>/sample.jsonl --out <study> --generate-only` → `<study>/runs/` |
+| 1. Traces | Run the SUT on the sample, **without grading** (there are no labels) | `python -m llm_evals generate commit_extraction <study>/sample.jsonl`, then move the run folder to `<study>/runs/` (`grade` refuses an unlabeled run) |
 | 2. Open coding | One free-text note per trace: the first failure seen | `<study>/notes.jsonl` (linked by `run_id` + `case_id`; traces are never edited) |
 | 3. Axial coding | Group the notes into categories and count them (random part only) | `<study>/taxonomy.md` |
 

@@ -1,62 +1,58 @@
-"""End-to-end offline test: dataset -> runner -> reload -> graders -> report.
+"""End-to-end offline test: dataset -> generate -> (disk) -> grade -> report.
 
-Exercises the WIRING with the offline doubles (FakeSUT / FakeJudge), not model
-quality. The fakes are deterministic, so the report numbers are exact and
-derivable by hand from the cases below.
+Exercises the WIRING with the offline doubles (FakeSUT / FakeJudge), not model quality. The
+fakes are deterministic, so the report numbers are exact and derivable by hand from the cases.
 
 What unit tests can't see and this test pins:
-  - N->N through DISK: N cases in -> N frozen lines -> N grades -> n_total == N.
-  - The reload seam: grading reads the frozen jsonl, not in-memory outputs.
-  - Output isolation: everything lands under the given out dir (tmp_path).
+  - N->N through DISK: N cases in -> N frozen traces -> N grades -> n_total == N.
+  - The seam: grade reads only the run folder (traces.jsonl + meta.json), nothing in memory.
+  - Output isolation: everything lands in the given run folder (tmp_path).
 
-Known limit (deliberate): run_eval builds its own clients and FakeSUT always
-returns valid JSON, so parse_error / sut_error paths are NOT exercised here —
-they're covered by test_graders.py and test_report.py.
+parse_error / sut_error are NOT exercised here (FakeSUT always answers valid JSON): they're
+covered by test_graders.py and test_report.py.
 """
 
 import json
 
 import pytest
 
-from llm_evals.__main__ import run_eval
+from llm_evals._offline import FakeSUT
+from llm_evals.__main__ import grade_command
+from llm_evals.dataset import load_cases
+from llm_evals.runner import file_sha256, generate
 from tasks.commit_extraction import task
-from llm_evals.runner import dataset_sha256
 
-# FakeSUT returns this SAME extraction for every case:
-#   {"type": "feat", "scope": "auth", "breaking_change": False, "issues": []}
-# FakeJudge ALWAYS answers "VERDICT: correct" — but grade_scope only calls it
-# when neither short-circuit applies. Each case below targets one scope path.
+# FakeSUT answers the minimal response that fits the schema, the SAME for every case:
+#   {"type": "feat", "scope": "", "breaking_change": False, "issues": []}
+# FakeJudge ALWAYS answers "VERDICT: correct"; grade_scope only calls it when neither
+# scope is null and they differ.
 CASES = [
     {
-        # scope: exact-match short-circuit (judge NOT called) -> True
-        "id": "scope-exact",
+        "id": "scope-judge-right",
         "input": "feat(auth): add OAuth2 login flow",
         "golden": {
             "type": "feat",  # == feat -> True
-            "scope": "auth",  # == auth -> True (short-circuit)
+            "scope": "auth",  # "" vs auth: judge called -> True
             "breaking_change": False,  # == False -> True
             "issues": [],  # set() == set() -> True
         },
     },
     {
-        # scope: judge path ('auth' vs 'ui') -> FakeJudge says correct -> True
-        # (a false positive by construction: it's the fake, not a real verdict)
-        "id": "scope-judge",
+        "id": "scope-judge-wrong-type",
         "input": "fix(ui): correct button alignment\n\nCloses PROJ-456",
         "golden": {
             "type": "fix",  # != feat -> False
-            "scope": "ui",  # judge called -> True
+            "scope": "ui",  # judge called -> True (a false positive by construction: it's the fake)
             "breaking_change": False,  # == False -> True
             "issues": ["PROJ-456"],  # {} != {PROJ-456} -> False
         },
     },
     {
-        # scope: null short-circuit (golden None, predicted 'auth') -> False
         "id": "scope-null",
         "input": "chore!: drop Python 3.9 support\n\nBREAKING CHANGE: 3.10+. Closes PROJ-9",
         "golden": {
             "type": "chore",  # != feat -> False
-            "scope": None,  # one null -> False (short-circuit)
+            "scope": None,  # one null -> False (short-circuit, judge not called)
             "breaking_change": True,  # != False -> False
             "issues": ["PROJ-9"],  # -> False
         },
@@ -72,46 +68,53 @@ EXPECTED_FIELD_ACCURACY = {
 }
 
 
-def test_offline_pipeline_reports_exact_accuracy_and_freezes_one_line_per_case(tmp_path):
+def test_offline_generate_then_grade_reports_exact_accuracy(tmp_path):
     # ARRANGE — the dataset also goes through disk, like a real run.
-    cases_path = tmp_path / "cases.jsonl"
-    cases_path.write_text(
-        "\n".join(json.dumps(case) for case in CASES), encoding="utf-8"
-    )
-    out_dir = tmp_path / "out"
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text("\n".join(json.dumps(case) for case in CASES), encoding="utf-8")
+    run_dir = tmp_path / "run"
 
-    # ACT
-    report = run_eval(task, cases_path, out_dir, fake=True)
+    # ACT — two separate steps; the only thing between them is the run folder.
+    generate(load_cases(dataset), FakeSUT(), run_dir, task="commit_extraction", dataset=dataset,
+             rules_path=task.RULES_PATH, output_schema=task.OUTPUT_SCHEMA, fake=True)
+    report = grade_command(run_dir)
 
-    # ASSERT 1 — returned report: exact numbers (approx for floats).
+    # ASSERT 1 — exact numbers (approx for floats).
     summary = report["summary"]
     assert summary["n_total"] == len(CASES)
-    assert summary["n_graded"] == len(CASES)
     assert summary["outcomes"] == {"graded": len(CASES)}
     assert summary["field_accuracy"] == pytest.approx(EXPECTED_FIELD_ACCURACY)
 
-    # ASSERT 2 — disk: exactly one frozen run, with N lines (N->N invariant),
-    # one trace per case id, in order.
-    jsonls = list((out_dir / "runs").glob("*/traces.jsonl"))
-    assert len(jsonls) == 1
-    lines = jsonls[0].read_text(encoding="utf-8").splitlines()
-    assert len(lines) == len(CASES)
-    assert [json.loads(line)["case_id"] for line in lines] == [c["id"] for c in CASES]
+    # ASSERT 2 — one trace per case, in order, with the input exactly as in the dataset.
+    traces = [json.loads(line) for line in (run_dir / "traces.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [t["case_id"] for t in traces] == [c["id"] for c in CASES]
+    assert [t["input"] for t in traces] == [c["input"] for c in CASES]
 
-    # ...plus its meta, and exactly one report sharing the same run_id.
-    run_id = jsonls[0].parent.name
-    meta_path = out_dir / "runs" / run_id / "meta.json"
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    assert meta["dataset"] == str(cases_path)
-    # The dataset's identity is its CONTENT, not its path: edit the golden in
-    # place and the hash changes, committed or not.
-    assert meta["dataset_sha256"] == dataset_sha256(cases_path)
-    report_path = out_dir / "runs" / run_id / "report.json"
-    assert report_path.is_file()
-    assert len(list((out_dir / "runs").glob("*/report.json"))) == 1
+    # ASSERT 3 — meta: which task grades it, and the dataset's identity is its CONTENT.
+    meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+    assert meta["task"] == "commit_extraction"
+    assert meta["fake"] is True
+    assert meta["dataset_sha256"] == file_sha256(dataset)
 
-    # The report says who graded it (judge model + prompt hash).
+    # ASSERT 4 — the report on disk IS the returned report, and says who graded it.
+    assert json.loads((run_dir / "report.json").read_text(encoding="utf-8")) == report
     assert set(report["grading"]) == {"judge_model", "task_graders_sha256"}
 
-    # ASSERT 3 — the report on disk IS the returned report (persisted, diffable).
-    assert json.loads(report_path.read_text(encoding="utf-8")) == report
+
+def test_structured_input_is_sent_as_json_and_frozen_as_is(tmp_path):
+    dataset = tmp_path / "releases.jsonl"
+    release = {"id": "r1", "input": {"project": "p", "commits": []}, "golden": None}
+    dataset.write_text(json.dumps(release), encoding="utf-8")
+    sent = []
+
+    class Recorder(FakeSUT):
+        def complete(self, system, messages, **kwargs):
+            sent.append(messages[0]["content"])
+            return super().complete(system, messages, **kwargs)
+
+    generate(load_cases(dataset), Recorder(), tmp_path / "run", task="changelog", dataset=dataset,
+             rules_path=task.RULES_PATH, output_schema=task.OUTPUT_SCHEMA)
+
+    assert json.loads(sent[0]) == release["input"]
+    trace = json.loads((tmp_path / "run" / "traces.jsonl").read_text(encoding="utf-8"))
+    assert trace["input"] == release["input"]
