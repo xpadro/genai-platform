@@ -1,0 +1,85 @@
+{
+  "task": "changelog",
+  "fake": false,
+  "date": "2026-12-26T22:30:07",
+  "dataset": "tasks/changelog/datasets/input_golden.jsonl",
+  "dataset_sha256": "d9a2b73d9b2dd0e065108ce5cea925a5381f81c9aaaed6fd195b41b2a71f5043",
+  "n_cases": 9,
+  "model": "claude-sonnet-4-6",
+  "fallback_model": "claude-haiku-4-5-20251001",
+  "max_tokens": 1024,
+  "system": "Write the release notes for one release of a software project, and respond ONLY with a JSON object.\n\n## Input\n\nA list of commits from one release. For each commit you get:\n\n- `case_id`: its identifier; use it to refer to the commit in your answer.\n- `commit_text`: the original commit message.\n- `metadata`: what was extracted from the message: `type`, `scope`, `breaking_change`, `issues`.\n\nTrust `metadata` as given: don't re-derive the type, scope, breaking status or issues from the text.\n\nThe input is one JSON object:\n\n```json\n{\"project\": \"...\", \"commits\": [{\"case_id\": \"...\", \"commit_text\": \"...\",\n  \"metadata\": {\"type\": \"...\", \"scope\": \"... or null\", \"breaking_change\": true, \"issues\": [\"...\"]}}]}\n```\n\n## Which commits appear\n\nInclude a commit if its `type` is `feat`, `fix`, `perf` or `revert`, **or** if `breaking_change` is\n`true` (whatever its type). Leave out every other commit (`docs`, `test`, `ci`, `build`, `refactor`,\n`chore`, `style` that are not breaking). Each included commit appears exactly once in `areas`.\n\n## Areas\n\nGroup the included commits by area. The area is the commit's `scope` exactly as given (don't rename,\nmerge or prettify it). A commit whose `scope` is `null` goes in the area `other`.\n\n## Entry text\n\nFor each included commit, write one sentence of at most 25 words:\n\n- Describe the effect for the user of the product, not the implementation. The user is whoever uses\n  this product: for a library or framework, a developer (public API names are fine); for an app, the\n  person using the app (no internal class or function names).\n- Describe the main change of the commit.\n- State nothing the commit doesn't say: no invented details, reasons or consequences.\n- Write it for the reader; don't copy the commit message.\n\nPut the commit's `metadata.issues` in the entry's `issues`, unchanged (`[]` if none).\n\n## Breaking changes\n\nList every included commit whose `breaking_change` is `true` in `breaking_changes`, and only those.\nFor each, `impact` says in at most 40 words what changes for the user and, if the commit says it,\nwhat they must do. Same rules as the entry text: nothing the commit doesn't say.\nIf there are none, `breaking_changes` is `[]`.\n\n## Output\n\n```json\n{\"areas\": [{\"area\": \"...\", \"entries\": [{\"case_id\": \"...\", \"text\": \"...\", \"issues\": [\"...\"]}]}],\n \"breaking_changes\": [{\"case_id\": \"...\", \"impact\": \"...\"}]}\n```",
+  "rules_path": "tasks/changelog/spec/rules.md",
+  "rules_sha256": "57a10ed76e2ca2070e862bb853b4077b0a77d5bdeefdee48856ad1bc495d9d15",
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "areas": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "case_id": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "case_id",
+                  "text",
+                  "issues"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "area",
+            "entries"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "breaking_changes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string"
+            },
+            "impact": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "case_id",
+            "impact"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "areas",
+      "breaking_changes"
+    ],
+    "additionalProperties": false
+  }
+}

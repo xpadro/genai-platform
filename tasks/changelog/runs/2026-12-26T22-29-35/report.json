@@ -1,0 +1,121 @@
+{
+  "summary": {
+    "n_total": 9,
+    "n_graded": 9,
+    "outcomes": {
+      "graded": 9
+    },
+    "field_accuracy": {
+      "inclusion": 1.0,
+      "areas": 1.0,
+      "breaking": 1.0,
+      "issues": 1.0,
+      "length": 1.0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "angular-r1",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "angular-r2",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "angular-r3",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "angular-r4",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "kafka-r1",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "kafka-r2",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "signal-r1",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "signal-r2",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    },
+    {
+      "case_id": "constructed-r1",
+      "outcome": "graded",
+      "fields": {
+        "inclusion": true,
+        "areas": true,
+        "breaking": true,
+        "issues": true,
+        "length": true
+      }
+    }
+  ],
+  "grading": {
+    "judge_model": "claude-opus-4-8",
+    "task_graders_sha256": "1a7720a6f325f3954100bfc7a2828ff61db70f3218e2803203ba5785b044b6b9"
+  }
+}
